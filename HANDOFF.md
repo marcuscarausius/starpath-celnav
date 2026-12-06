@@ -2,7 +2,8 @@
 
 **Workspace:** `c:\Users\mjmrp\starpath`  
 **Status:** Complete, verified **Starpath Form 104 (Pub. 229)** interactive web app (zero dependencies, zero build step, offline-capable).  
-**Git repository:** Initialized on `main` → private remote `https://github.com/marcuscarausius/starpath-celnav` (repo-local Git config uses `marcuscarausius <marcuscarausius@gmail.com>` and `gh auth git-credential`, leaving global Git config untouched).
+**Agent entrypoint:** [`AGENTS.md`](AGENTS.md) *(automatically discovered and loaded by Antigravity and compatible agents; links here for full details)*.  
+**GitHub repository:** https://github.com/marcuscarausius/starpath-celnav (**Private**, branch `main`, owner `marcuscarausius` / `marcuscarausius@gmail.com`).
 
 ---
 
@@ -28,7 +29,26 @@ An educational, pure-JavaScript celestial navigation web app that replicates the
 
 ---
 
-## 2. How to Run, Test & Verify
+## 2. GitHub Repository & Git Configuration
+
+- **Web URL:** https://github.com/marcuscarausius/starpath-celnav
+- **HTTPS Remote (`origin`):** `https://github.com/marcuscarausius/starpath-celnav.git`
+- **Visibility:** Private (`defaultBranch: main`)
+- **Account / Email:** `marcuscarausius` (`marcuscarausius@gmail.com`, verified primary)
+- **GitHub CLI (`gh`):** Version `2.106.1` installed via `winget` at `C:\Program Files\GitHub CLI\gh.exe` (protocol: `https`, authenticated as `marcuscarausius`).
+- **Identity isolation:** The machine's global Git config is assigned to a separate account. **Always** use repo-local (`--local`) settings inside `c:\Users\mjmrp\starpath` — never run `git config --global`.
+- **Re-applying repo-local config on a fresh clone (PowerShell 5.1):**
+  ```powershell
+  git config --local user.name "marcuscarausius"
+  git config --local user.email "marcuscarausius@gmail.com"
+  # Append directly so PowerShell 5.1 does not strip empty "" helper reset args:
+  Add-Content -Path .git\config -Value "`n[credential `"https://github.com`"]`n`thelper =`n`thelper = !'C:/Program Files/GitHub CLI/gh.exe' auth git-credential"
+  git ls-remote --heads origin
+  ```
+
+---
+
+## 3. How to Run, Test & Verify
 
 ### Run Locally
 - **Option A — Static HTTP Server (Node built-in `http`, zero packages):**
@@ -58,7 +78,7 @@ node c:\Users\mjmrp\starpath\tests\verify.mjs
 
 ---
 
-## 3. Architecture & Coding Conventions
+## 4. Architecture & Coding Conventions
 
 - **Zero-dependency offline pattern:** Every JS file is an IIFE accepting `(typeof globalThis !== 'undefined' ? globalThis : window)` and attaching onto `globalThis.CelNav.<Module>`.
 - **Why not `<script type="module">`?** So `index.html` runs both via `file://` without CORS errors and inside `node:vm` tests without a bundler.
@@ -78,28 +98,32 @@ node c:\Users\mjmrp\starpath\tests\verify.mjs
 
 ---
 
-## 4. File Inventory & Module API
+## 5. File Inventory & Module API
 
-| File | Lines | Scope | Key Exports / Responsibilities |
-|---|---:|---|---|
-| `index.html` | 791 | Form 104 UI | Header (`A−/100%/A+`, Add LOP, Print), preset bar, control ribbon, sticky Color Key + jump links, Guided Sections `1`, `2`, `3`, `4–6` (acronym headers + Form 104 boxes + inline formula tether divs), accuracy comparison strip, side-by-side Visual Lab (`#sec-visuals`). |
-| `styles.css` | 1,145 | Theme & layout | Archival maritime paper/navy palette, 4-category source colors (`--c-ext-*`, `--c-tbl-*`, `--c-calc-*`, `--c-copy-*`), responsive `rem`-based grids, Compact mode (`body.is-compact`), inline `.fcard` styling, SVG diagram styles, `@media print` stylesheet. |
-| `server.js` | 41 | Dev server | Minimal Node static HTTP server bound to `127.0.0.1:8080` with path-traversal guard. |
-| `js/mathUtils.js` | 162 | **Shared core** | `sinD/cosD/tanD/asinD/acosD/atan2D`, `wrap360`, `wrap180`, `roundTo`, `degToDM`, `degToDM360`, `dmToDeg`, `fmtMin`, `fmtSignedMin`, `fmtDM`, `fmtDM360`, `fmtHMS`, `computeUTC`, `secToHMS`, `num`, `pad2`, `formatReadableDate`. |
-| `js/stars.js` | 45 | **Shared core** | Array of 33 Hipparcos J2000 stars (all 21 1st-mag stars + Polaris + major 2nd-mag stars) with `{ no, name, bayer, mag, raDeg, decDeg, pmRaMas, pmDecMas }`. |
-| `js/ephemeris.js` | 779 | **Shared core** | `julianDate`, `deltaT`, `nutationAndObliquity`, `siderealTime`, `eclipticToEquatorial`, `sunPosition`, `moonPosition` (60+60 ELP terms), `heliocentricJ2000`, `solveKepler`, `planetPosition`, `precessEquatorialJ2000`, `applyNutationAndAberration`, `starPosition`, `getAlmanacData`, `signedDecRate`. |
-| `js/corrections.js` | 283 | **Shared core** | `computeDip`, `computeRefraction` (Bennett + Table A4 T/P), `computeAltitudeCorrections` (Sun/Moon/Planet/Star + exact Moon tangent-ray & NA two-part split), `computeIncrements` (3 base rates + `m+0.5` midpoint toggle). |
-| `js/sightReduction.js` | 336 | **Shared core** | `chooseAssumedPosition`, `solvePZX`, `zToZn`, `computeSightReductionTables` (returns both `.pub229` and `.pub249`), `computeIntercept`, `moveAlongBearing`, `computeFix` (2D least-squares normal equations + RMS cocked-hat error). |
-| `js/tableGen.js` | 300 | **Shared core** | Mini-replica HTML tables generated live from the math engines: `renderDipTable`, `renderDailyPageTable`, `renderYellowPagesTable`, `renderAltCorrTable`, `renderSightReductionTable`. |
-| `js/diagrams.js` | 503 | **Shared core** | `renderPlottingSheet` (Mercator SVG, AP LOP, Direct-DR LOP, exact equal-altitude spherical circle arc, saved multi-sight Fix) & `renderPZXSphere` (3D orthographic SVG rotatable via `viewAz`/`viewEl`). |
-| `js/formulaDocs.js` | 475 | Form 104 docs | `renderBox1Formulas`, `renderBox2Formulas`, `renderBox3Formulas`, `renderBottomFormulas` — builds `.fcard` HTML tagged `1a`–`6a` with live substituted values and foldable `<details class="tbl-fold">` mini-tables. |
-| `js/presets.js` | 239 | Form 104 data | `synthesizeHs` (inverts Dip + Alt Corrections from a known true ship position) + `getPresets()` (`sun-morning`, `moon-ul`, `venus-pm`, `high-alt-dsd`, `canopus-south`, `star-fix-pack`). |
-| `js/app.js` | 969 | Form 104 ctrl | Manages `state`, Formula/Manual/Hybrid per-section modes, `Guided`/`Compact` mode, `<details>` open-state preservation across live updates, dynamic SVG flow arrows, `data-flink` hover/click highlighting, Color Key spotlighting, `localStorage` font scale, 3D sphere drag, Fix Log. |
-| `tests/verify.mjs` | 181 | Test suite | 59 automated mathematical & preset sanity checks. |
+| File | Scope | Key Exports / Responsibilities |
+|---|---|---|
+| `AGENTS.md` | Agent entrypoint | Auto-loaded always-on workspace instructions, GitHub identity rules, architecture constraints, UX conventions, verification commands. |
+| `HANDOFF.md` | Deep reference | This file — module APIs, math notes, PDF form inventory, multi-form expansion blueprint, polish backlog. |
+| `README.md` | Overview | User-facing project overview, features, quick start, and repository links. |
+| `.gitignore` | Git hygiene | Ignores OS/editor files, logs, temp folders, and `.env*`. |
+| `index.html` | Form 104 UI | Header (`A−/100%/A+`, Add LOP, Print), preset bar, control ribbon, sticky Color Key + jump links, Guided Sections `1`, `2`, `3`, `4–6` (acronym headers + Form 104 boxes + inline formula tether divs), accuracy comparison strip, side-by-side Visual Lab (`#sec-visuals`). |
+| `styles.css` | Theme & layout | Archival maritime paper/navy palette, 4-category source colors (`--c-ext-*`, `--c-tbl-*`, `--c-calc-*`, `--c-copy-*`), responsive `rem`-based grids, Compact mode (`body.is-compact`), inline `.fcard` styling, SVG diagram styles, `@media print` stylesheet. |
+| `server.js` | Dev server | Minimal Node static HTTP server bound to `127.0.0.1:8080` with path-traversal guard. |
+| `js/mathUtils.js` | **Shared core** | `sinD/cosD/tanD/asinD/acosD/atan2D`, `wrap360`, `wrap180`, `roundTo`, `degToDM`, `degToDM360`, `dmToDeg`, `fmtMin`, `fmtSignedMin`, `fmtDM`, `fmtDM360`, `fmtHMS`, `computeUTC`, `secToHMS`, `num`, `pad2`, `formatReadableDate`. |
+| `js/stars.js` | **Shared core** | Array of 33 Hipparcos J2000 stars (all 21 1st-mag stars + Polaris + major 2nd-mag stars) with `{ no, name, bayer, mag, raDeg, decDeg, pmRaMas, pmDecMas }`. |
+| `js/ephemeris.js` | **Shared core** | `julianDate`, `deltaT`, `nutationAndObliquity`, `siderealTime`, `eclipticToEquatorial`, `sunPosition`, `moonPosition` (60+60 ELP terms), `heliocentricJ2000`, `solveKepler`, `planetPosition`, `precessEquatorialJ2000`, `applyNutationAndAberration`, `starPosition`, `getAlmanacData`, `signedDecRate`. |
+| `js/corrections.js` | **Shared core** | `computeDip`, `computeRefraction` (Bennett + Table A4 T/P), `computeAltitudeCorrections` (Sun/Moon/Planet/Star + exact Moon tangent-ray & NA two-part split), `computeIncrements` (3 base rates + `m+0.5` midpoint toggle). |
+| `js/sightReduction.js` | **Shared core** | `chooseAssumedPosition`, `solvePZX`, `zToZn`, `computeSightReductionTables` (returns both `.pub229` and `.pub249`), `computeIntercept`, `moveAlongBearing`, `computeFix` (2D least-squares normal equations + RMS cocked-hat error). |
+| `js/tableGen.js` | **Shared core** | Mini-replica HTML tables generated live from the math engines: `renderDipTable`, `renderDailyPageTable`, `renderYellowPagesTable`, `renderAltCorrTable`, `renderSightReductionTable`. |
+| `js/diagrams.js` | **Shared core** | `renderPlottingSheet` (Mercator SVG, AP LOP, Direct-DR LOP, exact equal-altitude spherical circle arc, saved multi-sight Fix) & `renderPZXSphere` (3D orthographic SVG rotatable via `viewAz`/`viewEl`). |
+| `js/formulaDocs.js` | Form 104 docs | `renderBox1Formulas`, `renderBox2Formulas`, `renderBox3Formulas`, `renderBottomFormulas` — builds `.fcard` HTML tagged `1a`–`6a` with live substituted values and foldable `<details class="tbl-fold">` mini-tables. |
+| `js/presets.js` | Form 104 data | `synthesizeHs` (inverts Dip + Alt Corrections from a known true ship position) + `getPresets()` (`sun-morning`, `moon-ul`, `venus-pm`, `high-alt-dsd`, `canopus-south`, `star-fix-pack`). |
+| `js/app.js` | Form 104 ctrl | Manages `state`, Formula/Manual/Hybrid per-section modes, `Guided`/`Compact` mode, `<details>` open-state preservation across live updates, dynamic SVG flow arrows, `data-flink` hover/click highlighting, Color Key spotlighting, `localStorage` font scale, 3D sphere drag, Fix Log. |
+| `tests/verify.mjs` | Test suite | 59 automated mathematical & preset sanity checks. |
 
 ---
 
-## 5. User-Validated Design Decisions (Do Not Regress!)
+## 6. User-Validated Design Decisions (Do Not Regress!)
 
 These design choices came directly from iterative user feedback during this project and should be preserved on **Form 104** and carried over to any **new form pages**:
 
@@ -123,7 +147,7 @@ These design choices came directly from iterative user feedback during this proj
 
 ---
 
-## 6. Key Mathematical Subtleties Already Handled
+## 7. Key Mathematical Subtleties Already Handled
 
 - **`ΔT = TT − UT1`:** `siderealTime` evaluates Earth's rotation angle (`GMST`) using `jdUT`, while Sun/Moon/planets/nutation use `jde = jdUT + deltaT / 86400` (`69.2 s` plateau for `2017–2027`).
 - **Declination `d` sign convention (`signedDecRate`):** In the *Nautical Almanac*, `d` is `+` if `|Dec|` *increases* away from the equator and `−` if `|Dec|` *decreases* toward it (including equator crossings, where `d = −(|Dec_h| + |Dec_{h+1}|) × 60`).
@@ -134,7 +158,7 @@ These design choices came directly from iterative user feedback during this proj
 
 ---
 
-## 7. Blueprint for Building Additional Starpath Form Pages
+## 8. Blueprint for Building Additional Starpath Form Pages
 
 The entire math layer (`mathUtils`, `stars`, `ephemeris`, `corrections`, `sightReduction`, `tableGen`, `diagrams`) is already decoupled from Form 104 DOM IDs.
 
@@ -155,7 +179,7 @@ The entire math layer (`mathUtils`, `stars`, `ephemeris`, `corrections`, `sightR
 
 ---
 
-## 8. Known Minor Polish Items & Future Enhancements
+## 9. Known Minor Polish Items & Future Enhancements
 
 - **Plotting Sheet label nudge (`js/diagrams.js`):** On the `Sun LL` preset, the `→ Zn 85.2°` text slightly touches the dashed azimuth line near AP; offset it slightly perpendicular to the bearing ray (`pxU, pyU`).
 - **Complete the 57 Nautical Almanac Selected Stars (`js/stars.js`):** Currently holds 33 verified Hipparcos J2000 stars (all 21 1st-mag + Polaris + 11 key 2nd-mag). Adding the remaining 24 (verify exact Hipparcos J2000 coordinates + proper motions) completes the official Almanac list.
@@ -166,8 +190,8 @@ The entire math layer (`mathUtils`, `stars`, `ephemeris`, `corrections`, `sightR
 
 ---
 
-## 9. Starter Prompt for a Fresh Agent Conversation
+## 10. Starter Prompt for a Fresh Agent Conversation
 
-Copy-paste into a new conversation opened on `c:\Users\mjmrp\starpath`:
+`AGENTS.md` is automatically loaded when a new conversation opens on `c:\Users\mjmrp\starpath`, so a short prompt suffices:
 
-> Read `c:\Users\mjmrp\starpath\HANDOFF.md` to understand the project architecture, design conventions (full-width guided layout, acronym headers above each box, visually linked inline formula cards below, 4-category color coding + sticky spotlight key, large responsive typography, offline `CelNav` IIFE modules, no bundler), and verification tests. Once read, let's [describe next task — e.g., "add Form 107 (Latitude at LAN) with a meridian cross-section SVG diagram and a shared top navigation bar linking Form 104 and Form 107"].
+> Check `HANDOFF.md` for the module APIs and multi-form blueprint, then [describe next task — e.g., "add Form 107 (Latitude at LAN) with a meridian cross-section SVG diagram and a shared top navigation bar linking Form 104 and Form 107"].

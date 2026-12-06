@@ -27,7 +27,9 @@ node tests/verify.mjs
 ```
 Runs 59 automated checks against published Jean Meeus *Astronomical Algorithms* benchmarks, exact lunar tangent-ray geometry, spherical trigonometry identities, the altitude curvature theorem, and preset sanity checks.
 
-## Documentation
-See [`HANDOFF.md`](HANDOFF.md) for architecture notes, module APIs, design conventions, and a blueprint for adding more Starpath work forms (107, 109, 110, 117, 106/108, 111).
+## Documentation & Repository
+- **GitHub:** https://github.com/marcuscarausius/starpath-celnav *(Private, branch `main`)*
+- **[`AGENTS.md`](AGENTS.md):** Auto-discovered workspace instructions for AI coding agents (conventions, GitHub identity isolation, and verification commands).
+- **[`HANDOFF.md`](HANDOFF.md):** Full architecture notes, module APIs, mathematical subtleties, and blueprint for adding more Starpath work forms (`107`, `109`, `110`, `117`, `106/108`, `111`).
 
 > *For education and study only — always carry official printed publications at sea.*
