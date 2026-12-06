@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Form 104 — Interactive Celestial Navigation &amp; Formula Lab (Pub. 229)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ═══════════════════════════ TOP ADMIRALTY HEADER ═══════════════════════════ -->
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="brand-stars" viewBox="0 0 110 26" aria-hidden="true">
+          <g fill="#d9b061">
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(0,-6) scale(0.85)" />
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(22,-13) scale(0.92)" />
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(46,-17) scale(1.0)" />
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(71,-13) scale(0.92)" />
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(92,-6) scale(0.85)" />
+          </g>
+        </svg>
+        <div>
+          <h1>Celestial Navigation · Form 104 Lab (Pub. 229)</h1>
+          <p class="subtitle">Guided sight reduction worksheet — acronyms decoded above, live table formulae linked directly below each box</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="text-size-ctrl" role="group" aria-label="Text size">
+          <button type="button" class="btn-ghost btn-sz" id="btn-font-dec" title="Decrease text size">A−</button>
+          <button type="button" class="btn-ghost btn-sz" id="btn-font-reset" title="Reset text size">100%</button>
+          <button type="button" class="btn-ghost btn-sz" id="btn-font-inc" title="Increase text size">A+</button>
+        </div>
+        <button type="button" class="btn-ghost" id="btn-add-fix" title="Save current sight LOP to multi-sight Fix Log">+ Add LOP to Fix</button>
+        <button type="button" class="btn-ghost" id="btn-print" title="Print filled Form 104">Print Form</button>
+      </div>
+    </div>
+
+    <!-- Preset Worked Sights Strip -->
+    <div class="preset-bar">
+      <div class="preset-inner">
+        <span class="preset-label">Worked Sights:</span>
+        <div id="preset-buttons" class="preset-buttons"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════ CONTROL RIBBON ═══════════════════════════ -->
+  <section class="control-ribbon no-print">
+    <div class="control-inner">
+      <div class="ctrl-group">
+        <span class="ctrl-title">Table Lookup Mode</span>
+        <div class="seg-toggle" role="group" aria-label="Lookup mode">
+          <button type="button" id="mode-formula" class="seg-btn active" title="Compute all table lookups live from mathematical formulae">ƒ Formula Auto-Fill</button>
+          <button type="button" id="mode-manual" class="seg-btn" title="Enter paper Nautical Almanac & Pub. 229 values yourself">✎ Manual Practice</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-title">Layout</span>
+        <div class="seg-toggle" role="group" aria-label="View layout">
+          <button type="button" id="view-guided" class="seg-btn active" title="Show acronym headers above and live linked formula cards below every box">Guided (Acronyms + ƒ)</button>
+          <button type="button" id="view-compact" class="seg-btn" title="Collapse inline notes so all 6 Form 104 boxes stack like the printed PDF">Compact Form 104</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group ctrl-checks">
+        <label class="chk-pill" title="Nautical Almanac Yellow Pages evaluate v and d corrections at midpoint (m + 0.5)/60 instead of exact (m + s/60)/60">
+          <input type="checkbox" id="opt-midpoint" checked />
+          <span>Yellow-page <code>m+0.5</code></span>
+        </label>
+        <label class="chk-pill" title="Table A2 uses seasonal mean Sun semi-diameter (16.15′ Oct–Mar, 15.88′ Apr–Sep) instead of exact orbital 15.994′/R">
+          <input type="checkbox" id="opt-seasonal-sd" />
+          <span>Seasonal Sun SD</span>
+        </label>
+        <label class="chk-pill" id="wrap-check-manual" style="display:none;" title="Compare your manual paper-table entries against exact formulae">
+          <input type="checkbox" id="opt-check-manual" checked />
+          <span>Check vs ƒ</span>
+        </label>
+      </div>
+
+      <div class="ctrl-group ctrl-atmo" title="Almanac Table A4 non-standard refraction correction (default: 10°C, 1010 mb)">
+        <span class="ctrl-title">Atmosphere (Table A4)</span>
+        <div class="atmo-inputs">
+          <label>T <input type="number" id="in-temp" step="1" min="-40" max="55" value="10" />°C</label>
+          <label>P <input type="number" id="in-press" step="1" min="920" max="1060" value="1010" />mb</label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════ STICKY COLOR LEGEND & JUMP BAR ═══════════════════════════ -->
+  <nav class="legend-bar no-print" aria-label="Box source color key and section navigation">
+    <div class="legend-inner">
+      <div class="legend-group">
+        <span class="legend-title">Color Key <small>(hover or click to spotlight)</small>:</span>
+        <button type="button" class="leg-chip leg-ext" data-filter-src="ext">
+          <span class="leg-glyph">◎</span> <strong>External Input</strong> <em>(watch, sextant, DR)</em>
+        </button>
+        <button type="button" class="leg-chip leg-tbl" data-filter-src="tbl">
+          <span class="leg-glyph">ƒ</span> <strong>Table Lookup / Formula</strong> <em>(Almanac &amp; Pub. 229)</em>
+        </button>
+        <button type="button" class="leg-chip leg-calc" data-filter-src="calc">
+          <span class="leg-glyph">=</span> <strong>Calculation</strong> <em>(arithmetic on form)</em>
+        </button>
+        <button type="button" class="leg-chip leg-copy" data-filter-src="copy">
+          <span class="leg-glyph">↳</span> <strong>Copied / Constant</strong> <em>(carried forward)</em>
+        </button>
+      </div>
+      <div class="jump-links">
+        <a href="#sec-1">1·Sight</a>
+        <a href="#sec-2">2·Almanac</a>
+        <a href="#sec-3">3·Interp &amp; Ho</a>
+        <a href="#sec-456">4–6·Pub. 229 &amp; LOP</a>
+        <a href="#sec-visuals">Plot &amp; Sphere</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ═══════════════════════════ MAIN SINGLE-COLUMN WORKSPACE ═══════════════════════════ -->
+  <main class="page-container">
+    <!-- Active Preset Story -->
+    <div class="story-banner no-print" id="story-banner">
+      <span class="story-icon">🧭</span>
+      <span id="story-text">Hover or click any tagged box (<code>1a</code>, <code>1b</code>, <code>2a</code>…) or formula card below it to highlight how they connect.</span>
+    </div>
+
+    <!-- Per-section Formula vs Manual chips -->
+    <div class="hybrid-strip no-print">
+      <span class="hybrid-lbl">Per-table source (click to practice one table at a time):</span>
+      <button type="button" class="src-chip is-formula" data-sec="dip">1·DIP: <b>ƒ</b></button>
+      <button type="button" class="src-chip is-formula" data-sec="almanac">2·Daily Page: <b>ƒ</b></button>
+      <button type="button" class="src-chip is-formula" data-sec="increments">3·Yellow Pages: <b>ƒ</b></button>
+      <button type="button" class="src-chip is-formula" data-sec="altcorr">3·Alt Corr: <b>ƒ</b></button>
+      <button type="button" class="src-chip is-formula" data-sec="sr">5·Pub. 229: <b>ƒ</b></button>
+      <button type="button" class="src-chip-reset" id="btn-copy-to-manual" title="Pre-fill Manual fields with current formula values so you can edit them">Seed manual from ƒ</button>
+    </div>
+
+    <!-- ═══════════════════ THE PAPER SHEET: STARPATH FORM 104 ═══════════════════ -->
+    <article class="form104-sheet" id="form104-sheet">
+      <!-- Dynamic SVG flow arrows (shown across boxes in Compact mode, and inside sections in Guided mode) -->
+      <svg class="f104-arrows" id="f104-arrows" aria-hidden="true"></svg>
+
+      <!-- Sheet masthead matching Starpath PDF -->
+      <div class="f104-masthead">
+        <div class="f104-logo">
+          <svg viewBox="0 0 90 18" class="mast-stars" aria-hidden="true">
+            <g fill="#1a2229">
+              <circle cx="8" cy="13" r="2.2"/><circle cx="26" cy="7.5" r="2.5"/><circle cx="45" cy="4.5" r="2.8"/><circle cx="64" cy="7.5" r="2.5"/><circle cx="82" cy="13" r="2.2"/>
+            </g>
+          </svg>
+          <div class="mast-word">STARPATH<sub>-style guided</sub></div>
+        </div>
+        <div class="f104-doc-title">Celestial Navigation Work Form</div>
+      </div>
+      <div class="f104-rule-double"></div>
+
+      <div class="f104-banner">
+        Form 104, All Sights — Pub. 229 (Marine, 0.1′)
+        <span class="f104-banner-mode" id="banner-mode-tag">Formula Mode</span>
+      </div>
+
+      <!-- ═════════════════════ SECTION 1: RAW SIGHT, TIME -> UTC, Hs -> Ha ═════════════════════ -->
+      <section class="form-band" id="sec-1">
+        <!-- ACRONYM HEADER (hidden in Compact mode & print) -->
+        <header class="acronym-header guided-only no-print">
+          <div class="ah-title-row">
+            <span class="ah-step">Section 1</span>
+            <h2>Raw Sight Measurements, UTC Time &amp; Apparent Altitude (H<sub>s</sub> → H<sub>a</sub>)</h2>
+            <span class="ah-goal">Record what you measured on deck, convert your watch to UTC, and subtract horizon dip.</span>
+          </div>
+          <dl class="acronym-grid">
+            <div><dt>WT</dt><dd><strong>Watch Time</strong> — reading on your watch when you took the sight</dd></div>
+            <div><dt>WE</dt><dd><strong>Watch Error</strong> — <code>+S</code> add if watch is slow, <code>−F</code> subtract if fast</dd></div>
+            <div><dt>ZD</dt><dd><strong>Zone Description</strong> — hours from Greenwich (<code>+W</code> West, <code>−E</code> East)</dd></div>
+            <div><dt>UTC</dt><dd><strong>Coordinated Universal Time</strong> — Greenwich time used by the Almanac</dd></div>
+            <div><dt>DR Lat / Lon</dt><dd><strong>Dead Reckoning</strong> — estimated latitude &amp; longitude from course/speed</dd></div>
+            <div><dt>log</dt><dd><strong>Distance Log</strong> — boat’s knotmeter / odometer reading (nm)</dd></div>
+            <div><dt>HE</dt><dd><strong>Height of Eye</strong> — elevation of your eye above the sea surface (ft or m)</dd></div>
+            <div><dt>LOP</dt><dd><strong>Line of Position</strong> — short label written along the plotted chart line</dd></div>
+            <div><dt>Hs</dt><dd><strong>Sextant Altitude</strong> — raw angle read directly off the sextant</dd></div>
+            <div><dt>index corr. (IC)</dt><dd><strong>Index Correction</strong> — mirror zero-error (<code>+off</code> arc, <code>−on</code> arc)</dd></div>
+            <div><dt>DIP</dt><dd><strong>Dip of the Horizon</strong> — downward tilt of sea horizon from HE (always <code>−</code>)</dd></div>
+            <div><dt>Ha</dt><dd><strong>Apparent Altitude</strong> — altitude after instrument IC &amp; observer DIP</dd></div>
+          </dl>
+        </header>
+
+        <!-- AUTHENTIC BOX 1 -->
+        <div class="box-scroll">
+          <div class="f104-row-wrap">
+            <div class="box-badge badge-tall">1</div>
+            <div class="box1-grid">
+              <!-- Left column: Time (WT, WE, ZD, UTC) -->
+              <div class="b1-time">
+                <div class="t-row src-ext linkable" data-src="ext" data-flink="1a" title="External input: Watch Time (h m s)">
+                  <div class="t-lbl">WT <i class="sg sg-ext">◎</i></div>
+                  <div class="t-cell"><span class="unit-top">h</span><input type="number" id="in-wt-h" min="0" max="23" class="finp num-c" /></div>
+                  <div class="t-cell"><span class="unit-top">m</span><input type="number" id="in-wt-m" min="0" max="59" class="finp num-c" /></div>
+                  <div class="t-cell"><span class="unit-top">s</span><input type="number" id="in-wt-s" min="0" max="59" step="1" class="finp num-c" /></div>
+                </div>
+                <div class="t-row src-ext linkable" data-src="ext" data-flink="1a" title="External input: Watch Error (+ if slow, − if fast)">
+                  <div class="t-lbl small"><div>WE <i class="sg sg-ext">◎</i></div><span>+S −F</span></div>
+                  <div class="t-cell">
+                    <select id="in-we-sign" class="fsel-tiny" aria-label="Watch error sign">
+                      <option value="1">+S</option>
+                      <option value="-1">−F</option>
+                    </select>
+                  </div>
+                  <div class="t-cell"><input type="number" id="in-we-m" min="0" max="59" class="finp num-c" aria-label="Watch error minutes" /></div>
+                  <div class="t-cell"><input type="number" id="in-we-s" min="0" max="59" step="1" class="finp num-c" aria-label="Watch error seconds" /></div>
+                </div>
+                <div class="t-row src-ext linkable" data-src="ext" data-flink="1a" title="External input: Time Zone Description (+W West, −E East)">
+                  <div class="t-lbl small"><div>ZD <i class="sg sg-ext">◎</i></div><span>+W −E</span></div>
+                  <div class="t-cell t-span-3">
+                    <input type="number" id="in-zd" min="-12" max="12" step="1" class="finp num-c" aria-label="Zone Description hours" />
+                    <span class="zd-hint" id="zd-hint">+W hr</span>
+                  </div>
+                </div>
+                <div class="t-row t-utc src-calc linkable" data-src="calc" data-flink="1a" id="cell-utc" title="Calculated: UTC = WT + WE + ZD">
+                  <div class="t-lbl bold"><div>UTC <i class="sg sg-calc">=</i></div><span class="ctag ctag-calc guided-only">1a</span></div>
+                  <div class="t-cell"><span class="unit-top">h</span><span class="fval" id="out-utc-h">16</span></div>
+                  <div class="t-cell"><span class="unit-top">m</span><span class="fval" id="out-utc-m">42</span></div>
+                  <div class="t-cell"><span class="unit-top">s</span><span class="fval" id="out-utc-s">18</span></div>
+                </div>
+              </div>
+
+              <!-- Middle column: date, body, DR Lat/Lon, log, HE, UTC date -->
+              <div class="b1-meta">
+                <div class="m-row m-split">
+                  <div class="m-cell src-ext" data-src="ext" title="External input: Local date on watch">
+                    <span class="clbl">date (local watch) <i class="sg sg-ext">◎</i></span>
+                    <input type="date" id="in-date" class="finp-date" />
+                  </div>
+                  <div class="m-cell src-ext" data-src="ext" title="External input: Celestial body sighted">
+                    <span class="clbl">body sighted <i class="sg sg-ext">◎</i></span>
+                    <select id="in-body" class="fsel-body"></select>
+                  </div>
+                </div>
+                <div class="m-row m-split">
+                  <div class="m-cell src-ext" data-src="ext" title="External input: Dead Reckoning Latitude">
+                    <span class="clbl">DR Lat <i class="sg sg-ext">◎</i></span>
+                    <div class="dm-inline">
+                      <input type="number" id="in-drlat-d" min="0" max="89" class="finp w-deg" />°
+                      <input type="number" id="in-drlat-m" min="0" max="59.9" step="0.1" class="finp w-min" />′
+                      <select id="in-drlat-h" class="fsel-hemi"><option value="N">N</option><option value="S">S</option></select>
+                    </div>
+                  </div>
+                  <div class="m-cell src-ext" data-src="ext" title="External input: Boat log reading (optional note)">
+                    <span class="clbl">log (nm) <i class="sg sg-ext">◎</i></span>
+                    <input type="text" id="in-log" class="finp-text" placeholder="nm" />
+                  </div>
+                </div>
+                <div class="m-row m-split-he">
+                  <div class="m-cell src-ext" data-src="ext" title="External input: Dead Reckoning Longitude">
+                    <span class="clbl">DR Lon <i class="sg sg-ext">◎</i></span>
+                    <div class="dm-inline">
+                      <input type="number" id="in-drlon-d" min="0" max="179" class="finp w-deg3" />°
+                      <input type="number" id="in-drlon-m" min="0" max="59.9" step="0.1" class="finp w-min" />′
+                      <select id="in-drlon-h" class="fsel-hemi"><option value="W">W</option><option value="E">E</option></select>
+                    </div>
+                  </div>
+                  <div class="m-cell m-he src-ext linkable" data-src="ext" data-flink="1b" id="anchor-he" title="External input: Height of Eye above water → feeds DIP">
+                    <span class="clbl">HE → DIP <i class="sg sg-ext">◎</i></span>
+                    <div class="dm-inline">
+                      <input type="number" id="in-he" min="0" max="300" step="0.5" class="finp w-he" />
+                      <select id="in-he-unit" class="fsel-hemi"><option value="ft">ft</option><option value="m">m</option></select>
+                    </div>
+                  </div>
+                </div>
+                <div class="m-row m-utcdate src-calc linkable" data-src="calc" data-flink="1a" title="Calculated UTC date (accounts for midnight rollover) + optional LOP label">
+                  <span class="clbl">UTC date <i class="sg sg-calc">=</i> / LOP label <span class="prov guided-only">← from WT + WE + ZD</span></span>
+                  <div class="utcdate-flex">
+                    <span class="utc-badge" id="out-utc-date">21 Jun 2026</span>
+                    <input type="text" id="in-lop-label" class="finp-text lop-inp" placeholder="LOP label" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right column: Hs, IC, DIP, Ha -->
+              <div class="b1-alt">
+                <div class="a-row src-ext linkable" data-src="ext" data-flink="1c" title="External input: Sextant Altitude">
+                  <div class="a-lbl">Hs <i class="sg sg-ext">◎</i></div>
+                  <div class="a-deg"><span class="unit-top">°</span><input type="number" id="in-hs-d" min="0" max="89" class="finp num-r" /></div>
+                  <div class="a-min"><span class="unit-top">′</span><input type="number" id="in-hs-m" min="0" max="59.9" step="0.1" class="finp num-r" /></div>
+                </div>
+                <div class="a-row src-ext linkable" data-src="ext" data-flink="1c" title="External input: Sextant Index Correction (+ off arc, − on arc)">
+                  <div class="a-lbl small"><div>index corr. <i class="sg sg-ext">◎</i></div><span>+ off − on</span></div>
+                  <div class="a-deg">
+                    <select id="in-ic-sign" class="fsel-tiny" aria-label="Index correction sign">
+                      <option value="1">+off</option>
+                      <option value="-1">−on</option>
+                    </select>
+                  </div>
+                  <div class="a-min"><input type="number" id="in-ic-m" min="0" max="59.9" step="0.1" class="finp num-r" aria-label="Index correction minutes" /></div>
+                </div>
+                <div class="a-row lookup-cell src-tbl linkable" data-src="tbl" data-sec="dip" data-flink="1b" id="anchor-dip" title="Table lookup (Almanac Table A2) or Formula 1b: DIP = 0.97′√ft">
+                  <div class="a-lbl small">
+                    <div class="lbl-flex">DIP <span class="badge-f" data-fsec="dip">ƒ</span></div>
+                    <span class="ctag ctag-table guided-only">1b · Tbl A2</span>
+                  </div>
+                  <div class="a-deg sign-cell">−</div>
+                  <div class="a-min">
+                    <span class="fval" id="out-dip">3.2</span>
+                    <input type="number" step="0.1" min="0" max="30" class="minp num-r" id="man-dip" data-mkey="dipMin" aria-label="Manual DIP" />
+                    <span class="chk-delta" id="chk-dip"></span>
+                  </div>
+                </div>
+                <div class="a-row a-result src-calc linkable" data-src="calc" data-flink="1c" title="Calculated: Apparent Altitude Ha = Hs + IC − DIP">
+                  <div class="a-lbl small bold">
+                    <div class="lbl-flex">Ha <i class="sg sg-calc">=</i></div>
+                    <span class="ctag ctag-calc guided-only">1c · Hs+IC−DIP</span>
+                  </div>
+                  <div class="a-deg"><span class="unit-top">°</span><span class="fval" id="out-ha-d">38</span></div>
+                  <div class="a-min"><span class="unit-top">′</span><span class="fval" id="out-ha-m">00.5</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INLINE FORMULA BAND 1 (directly below Box 1!) -->
+        <div class="formula-tether guided-only no-print" id="fband-1"></div>
+      </section>
+
+      <!-- ═════════════════════ SECTION 2: ALMANAC DAILY PAGE (WHOLE HOUR) ═════════════════════ -->
+      <section class="form-band" id="sec-2">
+        <div class="flow-bridge guided-only no-print">
+          <span>↓ Use <strong>UTC date</strong> &amp; <strong>whole UTC hour</strong> from Section 1 to read one row from the <em>Nautical Almanac</em> Daily Page</span>
+        </div>
+
+        <header class="acronym-header guided-only no-print">
+          <div class="ah-title-row">
+            <span class="ah-step">Section 2</span>
+            <h2>Nautical Almanac Daily Page Lookup (Whole UTC Hour)</h2>
+            <span class="ah-goal">Every cell here is a table lookup (or computed live from orbital ephemeris equations below).</span>
+          </div>
+          <dl class="acronym-grid">
+            <div><dt>GHA hr.</dt><dd><strong>Greenwich Hour Angle</strong> at whole UTC hour (body’s longitude west of Greenwich, 0°–360°; for stars, this is <strong>GHA ♈︎</strong>, First Point of Aries)</dd></div>
+            <div><dt>v</dt><dd><strong>Variable GHA Excess</strong> — extra arcmin/hr above base rate (Moon &amp; planets only; blank for Sun/stars)</dd></div>
+            <div><dt>Dec hr</dt><dd><strong>Declination</strong> at whole UTC hour — celestial latitude North or South of the equator</dd></div>
+            <div><dt>d</dt><dd><strong>Hourly Declination Change</strong> — <code>+</code> if |Dec| increases away from equator, <code>−</code> if decreasing</dd></div>
+            <div><dt>HP</dt><dd><strong>Horizontal Parallax</strong> — Moon’s surface-to-center angle shift (<code>53.9′–61.5′</code>); small value for Venus/Mars</dd></div>
+          </dl>
+        </header>
+
+        <!-- AUTHENTIC BOX 2 -->
+        <div class="box-scroll">
+          <div class="f104-row-wrap box2-wrap">
+            <div class="box-badge badge-strip">2</div>
+            <div class="box2-grid">
+              <div class="b2-cell b2-gha lookup-cell src-tbl linkable" data-src="tbl" data-sec="almanac" data-flink="2a" title="Table lookup (Daily Page) or Formula 2a">
+                <div class="b2-lbl">
+                  <div class="lbl-flex"><span id="lbl-gha-hr">GHA hr.</span> <span class="badge-f" data-fsec="almanac">ƒ</span></div>
+                  <span class="ctag ctag-table guided-only">2a · Daily Pg</span>
+                </div>
+                <div class="b2-deg"><span class="unit-top">°</span><span class="fval" id="out-ghahr-d">059</span><input type="number" min="0" max="359" class="minp num-r" id="man-ghahr-d" data-mkey="ghaHrD" /></div>
+                <div class="b2-min"><span class="unit-top">′</span><span class="fval" id="out-ghahr-m">31.7</span><input type="number" min="0" max="59.9" step="0.1" class="minp num-r" id="man-ghahr-m" data-mkey="ghaHrM" /><span class="chk-delta" id="chk-ghahr"></span></div>
+              </div>
+
+              <div class="b2-cell b2-v lookup-cell src-tbl linkable" data-src="tbl" data-sec="almanac" data-flink="2b" id="cell-v-val" title="Table lookup: v hourly excess (Moon & planets)">
+                <div class="b2-lbl small">
+                  <div>v <span>(moon, pl.)</span></div>
+                  <span class="ctag ctag-table guided-only">2b</span>
+                </div>
+                <div class="b2-val"><span class="unit-top">′</span><span class="fval" id="out-v">—</span><input type="number" step="0.1" class="minp num-r" id="man-v" data-mkey="vMin" /><span class="chk-delta" id="chk-v"></span></div>
+              </div>
+
+              <div class="b2-cell b2-dec lookup-cell src-tbl linkable" data-src="tbl" data-sec="almanac" data-flink="2a" title="Table lookup (Daily Page) or Formula 2a">
+                <div class="b2-lbl">
+                  <div class="lbl-flex">Dec hr <span class="badge-f" data-fsec="almanac">ƒ</span></div>
+                  <span class="ctag ctag-table guided-only">2a · Daily Pg</span>
+                </div>
+                <div class="b2-deg"><span class="unit-top">°</span><span class="fval" id="out-dechr-d">23</span><input type="number" min="0" max="89" class="minp num-r" id="man-dechr-d" data-mkey="decHrD" /></div>
+                <div class="b2-min"><span class="unit-top">′</span><span class="fval" id="out-dechr-m">26.3</span><input type="number" min="0" max="59.9" step="0.1" class="minp num-r" id="man-dechr-m" data-mkey="decHrM" /></div>
+                <div class="b2-hemi"><span class="fval hemi-pill" id="out-dechr-h">N</span><select class="msel" id="man-dechr-h" data-mkey="decHrH"><option value="N">N</option><option value="S">S</option></select><span class="chk-delta" id="chk-dechr"></span></div>
+              </div>
+
+              <div class="b2-cell b2-d lookup-cell src-tbl linkable" data-src="tbl" data-sec="almanac" data-flink="2b" id="cell-d-val" title="Table lookup: d hourly declination change (+ / −)">
+                <div class="b2-lbl small">
+                  <div>d <span>(+ / −)</span></div>
+                  <span class="ctag ctag-table guided-only">2b</span>
+                </div>
+                <div class="b2-val"><span class="unit-top">′</span><span class="fval" id="out-d">+0.0</span><input type="number" step="0.1" class="minp num-r" id="man-d" data-mkey="dMin" /><span class="chk-delta" id="chk-d"></span></div>
+              </div>
+
+              <div class="b2-cell b2-hp lookup-cell src-tbl linkable" data-src="tbl" data-sec="almanac" data-flink="2b" id="anchor-hp" title="Table lookup: Horizontal Parallax (Moon; tiny hint for Venus/Mars)">
+                <div class="b2-lbl small">
+                  <div>HP <span>(moon)</span></div>
+                  <span class="ctag ctag-table guided-only">2b → 3c</span>
+                </div>
+                <div class="b2-val"><span class="unit-top">′</span><span class="fval" id="out-hp">—</span><input type="number" step="0.1" class="minp num-r" id="man-hp" data-mkey="hpMin" /><span class="chk-delta" id="chk-hp"></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INLINE FORMULA BAND 2 -->
+        <div class="formula-tether guided-only no-print" id="fband-2"></div>
+      </section>
+
+      <!-- ═════════════════════ SECTION 3: INCREMENTS, LHA, DEC, PUB 229 DSD, ALT CORR -> Ho ═════════════════════ -->
+      <section class="form-band" id="sec-3">
+        <div class="flow-bridge guided-only no-print">
+          <span>↓ <strong>Left:</strong> add minutes &amp; seconds to <code>GHA hr</code> → pick <code>a-Lon</code> → <code>LHA</code></span>
+          <span>↓ <strong>Middle:</strong> add <code>d corr.</code> to <code>Dec hr</code> + Pub. 229 curvature block</span>
+          <span>↓ <strong>Right:</strong> correct <code>Ha</code> (from Box 1) using <code>HP</code> (from Box 2) → <code>Ho</code></span>
+        </div>
+
+        <header class="acronym-header guided-only no-print">
+          <div class="ah-title-row">
+            <span class="ah-step">Section 3</span>
+            <h2>Minutes/Seconds Increments, LHA, Pub. 229 Interpolation &amp; Observed Altitude (H<sub>a</sub> → H<sub>o</sub>)</h2>
+            <span class="ah-goal">Three parallel mini-columns: find LHA (left), interpolate Dec &amp; Pub. 229 DSD (middle), and reduce Ha to Ho (right).</span>
+          </div>
+          <dl class="acronym-grid">
+            <div><dt>GHA + m.s.</dt><dd><strong>Minutes &amp; Seconds Increment</strong> — GHA gained since the whole hour (Yellow Pages)</dd></div>
+            <div><dt>SHA / v corr.</dt><dd><strong>Sidereal Hour Angle</strong> (star angle west of ♈︎) <em>or</em> minute portion of <strong>v</strong> (Moon/planets)</dd></div>
+            <div><dt>a-Lon</dt><dd><strong>Assumed Longitude</strong> — chosen near DR so <code>LHA</code> ends in <code>.0′</code> (<code>−W</code>, <code>+E</code>)</dd></div>
+            <div><dt>LHA</dt><dd><strong>Local Hour Angle</strong> — angle west from your Assumed Position meridian (0°–359°)</dd></div>
+            <div><dt>d corr.</dt><dd><strong>Declination Increment</strong> — minutes portion of hourly <code>d</code> (Yellow Pages)</dd></div>
+            <div><dt>tens d / units d</dt><dd><strong>Split Linear Interpolation</strong> — Pub. 229 <code>d × (Dec min / 60)</code> split into tens &amp; units</dd></div>
+            <div><dt>d upper / d lower</dt><dd><strong>Neighboring d Values</strong> — Pub. 229 <code>d</code> from rows <code>Dec−1°</code> (above) and <code>Dec+1°</code> (below)</dd></div>
+            <div><dt>dsd / dsd corr.</dt><dd><strong>Double Second Difference</strong> (<code>d upper − d lower</code>) → Bessel curvature lift (<strong>always +</strong>)</dd></div>
+            <div><dt>LL / UL</dt><dd><strong>Lower Limb / Upper Limb</strong> — bottom or top edge of Sun or Moon disk</dd></div>
+            <div><dt>Ho</dt><dd><strong>Observed Altitude</strong> — true geocentric altitude of body’s center (larger → <strong>T</strong>oward)</dd></div>
+            <div><dt>Hc</dt><dd><strong>Computed Altitude</strong> — copied up from Box 5 to compare with <code>Ho</code> (larger → <strong>A</strong>way)</dd></div>
+          </dl>
+        </header>
+
+        <!-- AUTHENTIC BOX 3 -->
+        <div class="box-scroll">
+          <div class="f104-row-wrap box3-wrap">
+            <div class="box-badge badge-b3">3</div>
+            <div class="box3-grid">
+              <!-- Left Stack: GHA -> LHA -->
+              <div class="b3-left">
+                <div class="l-row lookup-cell src-tbl linkable" data-src="tbl" data-sec="increments" data-flink="3a" title="Table lookup (Yellow Pages) or Formula 3a">
+                  <div class="l-lbl small">
+                    <div class="lbl-flex">GHA+m.s. <span class="badge-f" data-fsec="increments">ƒ</span></div>
+                    <span class="ctag ctag-table guided-only">3a · Yellow Pg</span>
+                  </div>
+                  <div class="l-deg"><span class="unit-top">°</span><span class="fval" id="out-ghams-d">10</span><input type="number" min="0" max="16" class="minp num-r" id="man-ghams-d" data-mkey="ghaMsD" /></div>
+                  <div class="l-min"><span class="unit-top">′</span><span class="fval" id="out-ghams-m">34.5</span><input type="number" min="0" max="59.9" step="0.1" class="minp num-r" id="man-ghams-m" data-mkey="ghaMsM" /><span class="chk-delta" id="chk-ghams"></span></div>
+                </div>
+                <div class="l-row lookup-cell src-tbl linkable" data-src="tbl" data-sec="increments" data-flink="3a" id="cell-sha-v" title="Table lookup: Star SHA (Daily Page) or v corr. (Yellow Pages)">
+                  <div class="l-lbl small">
+                    <div id="lbl-shav">SHA + / v corr.</div>
+                    <span class="ctag ctag-table guided-only">3a</span>
+                  </div>
+                  <div class="l-deg"><span class="unit-top">°</span><span class="fval" id="out-shav-d">—</span><input type="number" min="0" max="359" class="minp num-r" id="man-shav-d" data-mkey="shaVD" /></div>
+                  <div class="l-min"><span class="unit-top">′</span><span class="fval" id="out-shav-m">—</span><input type="number" step="0.1" class="minp num-r" id="man-shav-m" data-mkey="shaVM" /><span class="chk-delta" id="chk-shav"></span></div>
+                </div>
+                <div class="l-row l-total src-calc linkable" data-src="calc" data-flink="3a" title="Calculated: GHA hr + GHA m.s. + SHA (or v corr.) mod 360°">
+                  <div class="l-lbl small bold"><div>GHA <i class="sg sg-calc">=</i></div><span class="prov guided-only">sum ↑</span></div>
+                  <div class="l-deg"><span class="unit-top">°</span><span class="fval" id="out-gha-d">070</span></div>
+                  <div class="l-min"><span class="unit-top">′</span><span class="fval" id="out-gha-m">06.2</span></div>
+                </div>
+                <div class="l-row l-subnote" id="out-gha-wrap-note"></div>
+                <div class="l-row src-calc linkable" data-src="calc" data-flink="3a" id="cell-alon" title="Chosen near DR Lon so LHA becomes an exact whole degree">
+                  <div class="l-lbl small"><div>a-Lon <i class="sg sg-calc">=</i></div><span>−W +E · near DR</span></div>
+                  <div class="l-deg"><span class="unit-top">°</span><span class="fval" id="out-alon-d">−129</span></div>
+                  <div class="l-min"><span class="unit-top">′</span><span class="fval" id="out-alon-m">06.2 W</span></div>
+                </div>
+                <div class="l-row l-lha src-calc linkable" data-src="calc" data-flink="3a" id="anchor-lha-src" title="Calculated: LHA = (GHA ± a-Lon) mod 360° → copy to Box 4">
+                  <div class="l-lbl small bold"><div>LHA <i class="sg sg-calc">=</i></div><span class="prov guided-only">→ Box 4</span></div>
+                  <div class="l-deg"><span class="unit-top">°</span><span class="fval" id="out-lha">301</span></div>
+                  <div class="l-min l-rule-hint" id="out-lha-rule">00.0′ W ✓</div>
+                </div>
+              </div>
+
+              <!-- Middle Stack: Dec interp (top) + Shaded Pub. 229 DSD block (bottom) -->
+              <div class="b3-mid">
+                <div class="b3-dec-box">
+                  <div class="d-row-top">
+                    <div class="d-side-note">stars or<br/>moon, planets</div>
+                    <div class="d-cell-corr lookup-cell src-tbl linkable" data-src="tbl" data-sec="increments" data-flink="3b" id="cell-d-corr" title="Table lookup (Yellow Pages): d corr. = d × (m + 0.5)/60">
+                      <span class="clbl-inline">d corr. (+ / −) <span class="badge-f" data-fsec="increments">ƒ</span> <span class="ctag ctag-table guided-only">3b</span></span>
+                      <div class="d-val-r">
+                        <span class="fval" id="out-dcorr">+0.0</span>′
+                        <input type="number" step="0.1" class="minp num-r w-tiny" id="man-dcorr" data-mkey="dCorrMin" />
+                        <span class="chk-delta" id="chk-dcorr"></span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="d-row-bot">
+                    <div class="d-cell-dec src-calc linkable" data-src="calc" data-flink="3b" title="Calculated: Dec hr ± d corr.">
+                      <span class="clbl-inline bold">Dec <i class="sg sg-calc">=</i> <span class="prov guided-only">Dec hr ± d</span></span>
+                      <span class="fval" id="out-dec-full">23° 26.3′ N</span>
+                    </div>
+                    <div class="d-cell-decmin src-copy linkable" data-src="copy" data-flink="3b" id="anchor-decmin-top" title="Copied fractional minutes of Dec → used in Pub. 229 interpolation">
+                      <span class="clbl-inline">Dec min <i class="sg sg-copy">↳</i></span>
+                      <span class="fval" id="out-decmin-top">26.3′</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Pub. 229 Double-Second-Difference (DSD) Block -->
+                <div class="pub229-block linkable" id="pub229-block" data-flink="3b">
+                  <div class="p229-banner">
+                    <span>Pub. 229 Declination Interpolation <span class="ctag ctag-calc guided-only">3b</span></span>
+                    <small class="guided-only">uses <code>d</code> from Box 5 + <code>Dec min</code></small>
+                  </div>
+                  <div class="p229-cols">
+                    <div class="p229-left">
+                      <div class="p229-row src-calc" data-src="calc" title="Calculated: tens part of d × (Dec min / 60)">
+                        <span class="p-lbl">tens d <i class="sg sg-calc">=</i></span>
+                        <span class="fval" id="out-229-tens">+8.8′</span>
+                      </div>
+                      <div class="p229-row src-calc" data-src="calc" title="Calculated: units/tenths of d × (Dec min / 60)">
+                        <span class="p-lbl">units d <i class="sg sg-calc">=</i></span>
+                        <span class="fval" id="out-229-units">+2.7′</span>
+                      </div>
+                      <div class="p229-row p229-dsd-corr src-calc" data-src="calc" title="Calculated: Bessel curvature correction = +[n(1−n)/4] × DSD">
+                        <span class="p-lbl">dsd corr. <b class="plus-perm">+</b> <i class="sg sg-calc">=</i></span>
+                        <span class="fval" id="out-229-dsdcorr">+0.1′</span>
+                      </div>
+                      <div class="p229-row p229-total src-calc" data-src="calc" title="Calculated sum → copy down into Box 5 d. corr.">
+                        <span class="p-lbl bold">d. corr. <em>Pub. 229</em> <span class="prov guided-only">→ Box 5</span></span>
+                        <span class="fval" id="out-229-total">+11.6′</span>
+                      </div>
+                    </div>
+                    <div class="p229-right">
+                      <div class="p229-row src-tbl" data-src="tbl" title="Table lookup (Pub. 229): d from row above (Dec − 1°)">
+                        <span class="p-lbl">d upper <i class="sg sg-tbl">ƒ</i></span>
+                        <span class="fval" id="out-229-dup">+26.7′</span>
+                      </div>
+                      <div class="p229-row src-tbl" data-src="tbl" title="Table lookup (Pub. 229): d from row below (Dec + 1°)">
+                        <span class="p-lbl">d lower <i class="sg sg-tbl">ƒ</i></span>
+                        <span class="fval" id="out-229-dlo">+25.4′</span>
+                      </div>
+                      <div class="p229-row p229-dsd src-calc" data-src="calc" title="Calculated: d upper − d lower → feeds dsd corr.">
+                        <span class="p-lbl"><span class="dsd-arr">◀</span> dsd <i class="sg sg-calc">=</i></span>
+                        <span class="fval" id="out-229-dsd">1.3′</span>
+                      </div>
+                      <div class="p229-row p229-tag">
+                        <span class="p229-hint" id="out-229-hint">Bessel 2nd diff</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right Stack: Alt Corr -> Ho [T] / Hc [A] -->
+              <div class="b3-right">
+                <div class="r-row lookup-cell src-tbl linkable" data-src="tbl" data-sec="altcorr" data-flink="3c" id="anchor-addcorr" title="Table lookup: Moon HP sub-table or Venus/Mars parallax">
+                  <div class="r-lbl small">
+                    <div>additional alt. corr. <span class="ctag ctag-table guided-only">3c</span></div>
+                    <span>moon (HP), mars, venus</span>
+                  </div>
+                  <div class="r-val">
+                    <span class="fval" id="out-addcorr">—</span>
+                    <input type="number" step="0.1" class="minp num-r" id="man-addcorr" data-mkey="addCorrMin" />
+                    <span class="chk-delta" id="chk-addcorr"></span>
+                  </div>
+                </div>
+                <div class="r-row lookup-cell src-tbl linkable" data-src="tbl" data-sec="altcorr" data-flink="3c" title="Table lookup (Table A2 / Moon main) or Formula 3c">
+                  <div class="r-lbl small">
+                    <div class="lbl-flex">altitude corr. <span class="badge-f" data-fsec="altcorr">ƒ</span></div>
+                    <span>all sights (refraction ± SD)</span>
+                  </div>
+                  <div class="r-val">
+                    <span class="fval" id="out-altcorr">+14.6′</span>
+                    <input type="number" step="0.1" class="minp num-r" id="man-altcorr" data-mkey="mainCorrMin" />
+                    <span class="chk-delta" id="chk-altcorr"></span>
+                  </div>
+                </div>
+                <div class="r-row r-moonul src-copy linkable" data-src="copy" data-flink="3c" id="cell-moon-ul" title="Fixed constant: subtract 30.0′ ONLY for Moon Upper Limb">
+                  <div class="r-lbl small">
+                    <div>upper limb moon <i class="sg sg-copy">↳</i></div>
+                    <span>subtract 30′ constant</span>
+                  </div>
+                  <div class="r-val"><span class="fval" id="out-moonul">—</span></div>
+                </div>
+                <div class="r-row r-ho src-calc linkable" data-src="calc" data-flink="3c" id="row-ho" title="Calculated: Ho = Ha + alt corr (+ add corr − 30′ if Moon UL)">
+                  <div class="r-lbl small bold"><div>Ho <i class="sg sg-calc">=</i></div><span class="prov guided-only">Ha+corr</span></div>
+                  <div class="r-dm">
+                    <span class="fval" id="out-ho-d">38°</span>
+                    <span class="fval" id="out-ho-m">15.1′</span>
+                  </div>
+                  <div class="ta-letter" id="letter-T" title="Ho More Toward">T</div>
+                </div>
+                <div class="r-row r-hc src-copy linkable" data-src="copy" data-flink="5a" id="anchor-hc-dest" title="Copied up from Box 5 to subtract against Ho">
+                  <div class="r-lbl small bold"><div>Hc <i class="sg sg-copy">↳</i></div><span class="prov guided-only">← Box 5</span></div>
+                  <div class="r-dm">
+                    <span class="fval" id="out-hc-copy-d">37°</span>
+                    <span class="fval" id="out-hc-copy-m">53.6′</span>
+                  </div>
+                  <div class="ta-letter" id="letter-A" title="Hc More Away">A</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INLINE FORMULA BAND 3 (3 cards aligned straight under Left, Middle, Right of Box 3!) -->
+        <div class="formula-tether guided-only no-print" id="fband-3"></div>
+      </section>
+
+      <!-- ═════════════════════ SECTIONS 4, 5 & 6: ENTRY ARGS, PUB 229 LOOKUP, FINAL LOP ═════════════════════ -->
+      <section class="form-band" id="sec-456">
+        <div class="flow-bridge guided-only no-print">
+          <span>↓ <strong>Box 4:</strong> gather 3 whole-degree numbers</span>
+          <span>→ <strong>Box 5:</strong> enter <em>Pub. 229</em> for <code>tab Hc</code>, <code>d</code>, <code>Z</code> → apply <code>d. corr.</code></span>
+          <span>→ <strong>Box 6:</strong> take <code>|Ho − Hc|</code> &amp; convert <code>Z → Zn</code></span>
+        </div>
+
+        <header class="acronym-header guided-only no-print">
+          <div class="ah-title-row">
+            <span class="ah-step">Sections 4 · 5 · 6</span>
+            <h2>Pub. 229 Table Entry, Computed Altitude (H<sub>c</sub>) &amp; Line of Position Output</h2>
+            <span class="ah-goal">Enter Pub. 229 with Box 4, compute Hc in Box 5 (carrying d back up to 3b if interpolating by hand), and finish your LOP in Box 6.</span>
+          </div>
+          <dl class="acronym-grid">
+            <div><dt>Dec deg</dt><dd><strong>Whole-Degree Declination</strong> — integer degree part of Dec (<code>0°–89° N/S</code>)</dd></div>
+            <div><dt>a-Lat</dt><dd><strong>Assumed Latitude</strong> — DR Lat rounded to the nearest whole degree (<code>N/S</code>)</dd></div>
+            <div><dt>SAME / CONTRARY</dt><dd><strong>Hemisphere Name</strong> — <em>Same</em> if a-Lat &amp; Dec are both N or both S; <em>Contrary</em> if opposite</dd></div>
+            <div><dt>tab Hc</dt><dd><strong>Tabulated Altitude</strong> — Pub. 229 altitude at integer <code>(a-Lat, Dec deg, LHA)</code></dd></div>
+            <div><dt>d (Box 5)</dt><dd><strong>Altitude Difference</strong> — change in <code>Hc</code> for a <code>+1°</code> increase in Declination</dd></div>
+            <div><dt>Z</dt><dd><strong>Azimuth Angle</strong> — angle (<code>0°–180°</code>) measured from the elevated pole (N or S)</dd></div>
+            <div><dt>a</dt><dd><strong>Altitude Intercept</strong> — distance <code>|Ho − Hc| × 60</code> in nautical miles (<code>1′ = 1 nm</code>)</dd></div>
+            <div><dt>T / A</dt><dd><strong>Toward / Away</strong> — <strong>T</strong> if <code>Ho &gt; Hc</code>; <strong>A</strong> if <code>Hc &gt; Ho</code> (take label of larger in Box 3)</dd></div>
+            <div><dt>Zn</dt><dd><strong>True Azimuth</strong> — compass bearing (<code>000°–359°</code>) from true North toward body’s GP</dd></div>
+          </dl>
+        </header>
+
+        <!-- AUTHENTIC BOXES 4, 5, 6 -->
+        <div class="box-scroll">
+          <div class="f104-bottom-grid">
+            <!-- BOX 4: Table Entry Arguments (all copied/rounded!) -->
+            <div class="f104-sub-wrap">
+              <div class="box-badge badge-b4">4</div>
+              <div class="box4-grid linkable" data-flink="4a" id="anchor-box4">
+                <div class="b4-row src-copy" data-src="copy" title="Copied from Box 3 LHA">
+                  <span class="b4-lbl">LHA <i class="sg sg-copy">↳</i><br/><span class="prov guided-only">← Box 3</span></span>
+                  <span class="b4-val"><span class="fval" id="out-b4-lha">301</span>°</span>
+                </div>
+                <div class="b4-row src-copy" data-src="copy" title="Whole degree copied from Box 3 Dec">
+                  <span class="b4-lbl">Dec deg <i class="sg sg-copy">↳</i><br/><span class="prov guided-only">← Box 3</span></span>
+                  <span class="b4-val">
+                    <span class="fval" id="out-b4-dec">23</span>°
+                    <span class="ns-stack"><b id="b4-dec-n">N</b><b id="b4-dec-s">S</b></span>
+                  </span>
+                </div>
+                <div class="b4-row src-copy" data-src="copy" title="Nearest whole degree to DR Lat">
+                  <span class="b4-lbl">a-Lat <i class="sg sg-copy">↳</i><br/><span class="prov guided-only">round DR</span></span>
+                  <span class="b4-val">
+                    <span class="fval" id="out-b4-lat">34</span>°
+                    <span class="ns-stack"><b id="b4-lat-n">N</b><b id="b4-lat-s">S</b></span>
+                  </span>
+                </div>
+                <div class="b4-same-tag" id="out-same-tag">SAME NAME <span class="ctag-inline guided-only">4a</span></div>
+              </div>
+            </div>
+
+            <!-- BOX 5: Pub. 229 Sight Reduction Table Lookup -->
+            <div class="f104-sub-wrap">
+              <div class="box-badge badge-b5">5</div>
+              <div class="box5-grid">
+                <div class="b5-row b5-top">
+                  <div class="b5-tabhc lookup-cell src-tbl linkable" data-src="tbl" data-sec="sr" data-flink="5a" title="Table lookup (Pub. 229) or Formula 5a">
+                    <span class="b5-lbl">
+                      <div class="lbl-flex">tab Hc <span class="badge-f" data-fsec="sr">ƒ</span></div>
+                      <span class="ctag ctag-table guided-only">5a · Pub. 229</span>
+                    </span>
+                    <div class="b5-dm">
+                      <span class="fval" id="out-tabhc-d">37</span>°
+                      <input type="number" min="-89" max="89" class="minp num-r w-deg" id="man-tabhc-d" data-mkey="tabHcD" />
+                      <span class="fval" id="out-tabhc-m">42.0</span>′
+                      <input type="number" min="0" max="59.9" step="0.1" class="minp num-r w-min" id="man-tabhc-m" data-mkey="tabHcM" />
+                      <span class="chk-delta" id="chk-tabhc"></span>
+                    </div>
+                  </div>
+                  <div class="b5-d lookup-cell src-tbl linkable" data-src="tbl" data-sec="sr" data-flink="5a" id="anchor-srd" title="Table lookup (Pub. 229): altitude diff per +1° Dec → feeds Box 3b">
+                    <span class="b5-lbl small"><div>d (+/−) <i class="sg sg-tbl">ƒ</i></div><span class="prov guided-only">→ 3b</span></span>
+                    <span class="fval" id="out-srd">+26.1′</span>
+                    <input type="number" step="0.1" class="minp num-r w-tiny" id="man-srd" data-mkey="srD" />
+                    <span class="chk-delta" id="chk-srd"></span>
+                  </div>
+                  <div class="b5-z lookup-cell src-tbl linkable" data-src="tbl" data-sec="sr" data-flink="5a" id="anchor-srz" title="Table lookup (Pub. 229): Azimuth angle Z (0°–180°)">
+                    <span class="b5-lbl small"><div>Z <i class="sg sg-tbl">ƒ</i></div><span class="prov guided-only">→ Zn</span></span>
+                    <span class="fval" id="out-srz">85.2°</span>
+                    <input type="number" min="0" max="180" step="0.1" class="minp num-r w-tiny" id="man-srz" data-mkey="srZ" />
+                    <span class="chk-delta" id="chk-srz"></span>
+                  </div>
+                </div>
+                <div class="b5-row b5-mid">
+                  <div class="b5-dcorr lookup-cell src-copy linkable" data-src="copy" data-sec="sr" data-flink="3b" id="cell-b5-dcorr" title="Brought down from Box 3 shaded Pub. 229 block (editable in Manual mode)">
+                    <span class="b5-lbl small">d. corr. <em>Pub. 229</em> <i class="sg sg-copy">↳</i> <span class="prov guided-only">← 3b</span></span>
+                    <span class="fval" id="out-b5-dcorr">+11.6′</span>
+                    <input type="number" step="0.1" class="minp num-r w-tiny" id="man-b5-dcorr" data-mkey="srDCorr" />
+                    <span class="chk-delta" id="chk-b5-dcorr"></span>
+                  </div>
+                  <div class="b5-decmin src-copy linkable" data-src="copy" data-flink="3b" title="Copied fractional minutes of Dec">
+                    <span class="b5-lbl small">Dec min <i class="sg sg-copy">↳</i></span>
+                    <span class="fval" id="out-b5-decmin">26.3′</span>
+                  </div>
+                </div>
+                <div class="b5-row b5-bot src-calc linkable" data-src="calc" data-flink="5a" id="anchor-hc-src" title="Calculated: Hc = tab Hc + d. corr. → carry up to Box 3">
+                  <span class="b5-lbl bold">Hc <i class="sg sg-calc">=</i> <span class="prov guided-only">tab Hc + d.corr → Box 3</span></span>
+                  <div class="b5-hc-val">
+                    <span class="fval" id="out-hc-d">37°</span>
+                    <span class="fval" id="out-hc-m">53.6′</span>
+                  </div>
+                  <span class="b5-err-pill" id="out-hc-err" title="Difference vs exact direct spherical trigonometry at AP">vs trig: +0.06′</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- BOX 6: Final Intercept, Zn, and AP -->
+            <div class="f104-sub-wrap box6-sub">
+              <div class="box6-grid linkable" data-flink="6a">
+                <div class="b6-row b6-a src-calc" data-src="calc" title="Calculated: |Ho − Hc| × 60 nm; T if Ho > Hc, A if Hc > Ho">
+                  <span class="b6-lbl">a = <i class="sg sg-calc">=</i> <span class="ctag ctag-calc guided-only">6a</span></span>
+                  <span class="fval b6-big" id="out-a-nm">21.5 nm</span>
+                  <span class="b6-ta">
+                    <b id="b6-T" class="ta-chip">T</b>
+                    <b id="b6-A" class="ta-chip">A</b>
+                  </span>
+                </div>
+                <div class="b6-row src-calc" data-src="calc" id="anchor-zn" title="Calculated from Z using active N/S rule below">
+                  <span class="b6-lbl">Zn = <i class="sg sg-calc">=</i></span>
+                  <span class="fval b6-big" id="out-zn">085.2°</span>
+                </div>
+                <div class="b6-row src-copy" data-src="copy" title="Copied from Box 4 a-Lat">
+                  <span class="b6-lbl">a - Lat = <i class="sg sg-copy">↳</i></span>
+                  <span class="fval" id="out-b6-alat">34° 00.0′ N</span>
+                </div>
+                <div class="b6-row src-copy" data-src="copy" title="Copied from Box 3 a-Lon">
+                  <span class="b6-lbl">a - Lon = <i class="sg sg-copy">↳</i></span>
+                  <span class="fval" id="out-b6-alon">129° 06.2′ W</span>
+                </div>
+              </div>
+              <div class="box-badge badge-b6">6</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Printed North / South Latitude Zn Conversion Rules (matching PDF footer!) -->
+        <div class="zn-rules-footer">
+          <div class="zn-col">
+            <div class="zn-head">North Latitudes</div>
+            <div class="zn-line" id="rule-n-gt"><span>LHA greater than 180° (body East)</span><span class="dots"></span><strong>Zn = Z</strong></div>
+            <div class="zn-line" id="rule-n-lt"><span>LHA less than 180° (body West)</span><span class="dots"></span><strong>Zn = 360° − Z</strong></div>
+          </div>
+          <div class="zn-col">
+            <div class="zn-head">South Latitudes</div>
+            <div class="zn-line" id="rule-s-gt"><span>LHA greater than 180° (body East)</span><span class="dots"></span><strong>Zn = 180° − Z</strong></div>
+            <div class="zn-line" id="rule-s-lt"><span>LHA less than 180° (body West)</span><span class="dots"></span><strong>Zn = 180° + Z</strong></div>
+          </div>
+        </div>
+
+        <!-- Warning strip if body is below horizon -->
+        <div class="f104-warning" id="f104-warning" style="display:none;"></div>
+
+        <!-- INLINE FORMULA BAND 4-5-6 -->
+        <div class="formula-tether guided-only no-print" id="fband-456"></div>
+      </section>
+    </article>
+
+    <!-- Precision Comparison Ribbon (Pub. 229 vs Exact Trig vs Direct DR) -->
+    <section class="compare-strip no-print" aria-label="Precision comparison">
+      <div class="cmp-title">Accuracy Check — Form 104 (Pub. 229) vs. Direct Trigonometry</div>
+      <div class="cmp-grid" id="cmp-grid"></div>
+    </section>
+
+    <!-- ═══════════════════ INTERACTIVE VISUAL LAB: PLOTTING SHEET + PZX SPHERE ═══════════════════ -->
+    <section class="visual-lab no-print" id="sec-visuals">
+      <div class="vlab-card">
+        <header class="vlab-head">
+          <div>
+            <h3>Interactive Mercator Plotting Sheet &amp; Multi-Sight Fix</h3>
+            <p>Shows how <strong>AP + a + Zn</strong> (red) draws the same Line of Position as exact trigonometry directly from <strong>DR</strong> (green dashed).</p>
+          </div>
+          <div class="plot-controls">
+            <label class="chk-small"><input type="checkbox" id="opt-show-dr-lop" checked /> Direct DR LOP (no AP!)</label>
+            <label class="chk-small"><input type="checkbox" id="opt-show-circle" /> Exact Equal-Alt Circle</label>
+          </div>
+        </header>
+        <div id="plot-svg-host" class="svg-host"></div>
+        <div class="plot-legend">
+          <span><i class="lg-dot lg-ap"></i> AP + Form 104 LOP</span>
+          <span><i class="lg-dot lg-dr"></i> DR + Direct Trig LOP</span>
+          <span><i class="lg-dot lg-arc"></i> Exact Equal-Altitude Circle</span>
+        </div>
+        <div class="fix-log-box">
+          <div class="fix-log-head">
+            <strong>Multi-Sight Fix Log (<span id="fix-count">0</span> LOPs)</strong>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn-mini" id="btn-add-fix-2">+ Add Current Sight</button>
+              <button type="button" class="btn-mini btn-mini-muted" id="btn-clear-fix">Clear</button>
+            </div>
+          </div>
+          <div id="fix-result-banner" class="fix-result" style="display:none;"></div>
+          <ul id="fix-list" class="fix-list"></ul>
+        </div>
+      </div>
+
+      <div class="vlab-card">
+        <header class="vlab-head">
+          <div>
+            <h3>3D Celestial Sphere &amp; PZX Navigation Triangle</h3>
+            <p>Drag to rotate! Pub. 229 solves this exact spherical triangle linking Elevated Pole (<strong>P</strong>), Zenith (<strong>Z</strong>), and Body (<strong>X</strong>).</p>
+          </div>
+          <div class="sphere-controls">
+            <button type="button" class="btn-mini" id="btn-sph-auto">Auto-frame X</button>
+            <button type="button" class="btn-mini btn-mini-muted" id="btn-sph-reset">Reset</button>
+          </div>
+        </header>
+        <div id="sphere-svg-host" class="svg-host sphere-drag"></div>
+        <div class="sphere-readout" id="sphere-readout"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer no-print">
+    <div>
+      Inspired by <a href="https://www.starpath.com/celnavbook/" target="_blank" rel="noopener">David Burch’s <em>Celestial Navigation</em></a> &amp;
+      <a href="https://www.starpath.com/downloads/Starpath_Work_Forms.pdf" target="_blank" rel="noopener">Starpath Work Forms (Form 104)</a>.
+      Ephemerides computed offline in JavaScript (Meeus Ch. 12/21–25/47, JPL Standish 1800–2050, Hipparcos J2000). For education &amp; study — always carry official publications at sea.
+    </div>
+  </footer>
+
+  <!-- Modular scripts (compatible with both file:// and http:// with zero build step!) -->
+  <script defer src="js/mathUtils.js"></script>
+  <script defer src="js/stars.js"></script>
+  <script defer src="js/ephemeris.js"></script>
+  <script defer src="js/corrections.js"></script>
+  <script defer src="js/sightReduction.js"></script>
+  <script defer src="js/tableGen.js"></script>
+  <script defer src="js/diagrams.js"></script>
+  <script defer src="js/formulaDocs.js"></script>
+  <script defer src="js/presets.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
