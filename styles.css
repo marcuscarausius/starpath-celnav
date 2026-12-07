@@ -1032,6 +1032,23 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.5; }
   overflow-x: auto;
 }
 .eq-warn { color: var(--coral); font-weight: 700; }
+.eq-row {
+  padding: 0.14rem 0;
+  border-bottom: 1px dashed #ebe4d5;
+}
+.eq-row:last-child { border-bottom: none; padding-bottom: 0; }
+.eq-row:first-child { padding-top: 0; }
+.eq-row-out {
+  background: #faf6ec;
+  margin: 0 -0.55rem;
+  padding: 0.16rem 0.55rem;
+}
+.eq-ann {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  font-weight: 500;
+}
 
 .mfrac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 2px; font-size: 0.86em; line-height: 1.12; }
 .mnum { border-bottom: 1.2px solid var(--navy); padding: 0 4px 1px; }

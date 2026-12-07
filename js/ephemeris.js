@@ -157,10 +157,10 @@
     const e = 0.016708634 - 0.000042037 * T - 0.0000001267 * T2;
 
     // Sun's Equation of the Center (Meeus Ch. 25)
-    const C =
-      (1.914602 - 0.004817 * T - 0.000014 * T2) * sinD(M)
-      + (0.019993 - 0.000101 * T) * sinD(2 * M)
-      + 0.000289 * sinD(3 * M);
+    const c1 = (1.914602 - 0.004817 * T - 0.000014 * T2) * sinD(M);
+    const c2 = (0.019993 - 0.000101 * T) * sinD(2 * M);
+    const c3 = 0.000289 * sinD(3 * M);
+    const C = c1 + c2 + c3;
 
     const trueLong = wrap360(L0 + C);
     const trueAnom = wrap360(M + C);
@@ -191,8 +191,10 @@
     const hp = SUN_HP_1AU_ARCMIN / R;
 
     return {
-      T, L0, M, e, C, trueLong, trueAnom, R, lambda,
-      eps: nut.eps, dPsi: nut.dPsi, aberrationDeg,
+      T, L0, M, e, c1, c2, c3, C, trueLong, trueAnom, R,
+      appLong, pertDeg, lambda,
+      eps: nut.eps, eps0: nut.eps0, dEps: nut.dEps, dEpsArcsec: nut.dEpsArcsec,
+      dPsi: nut.dPsi, dPsiArcsec: nut.dPsiArcsec, aberrationDeg,
       ra, dec, sd, hp
     };
   }

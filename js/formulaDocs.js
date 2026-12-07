@@ -83,8 +83,11 @@
         <div class="eq-box">
           <div class="eq-main">DIP = √(1 − k)&thinsp;arccos${frac('R<sub>E</sub>', 'R<sub>E</sub> + h')} ≈ <strong>0.97′√h<sub>ft</sub></strong> ≈ <strong>1.76′√h<sub>m</sub></strong></div>
           <div class="eq-sub">
-            h = ${dip.hFeet.toFixed(1)} ft (${dip.hMeters.toFixed(2)} m) · Bare geom = −${dip.geomArcmin.toFixed(2)}′ · Refraction lift = +${dip.refractionSavingsArcmin.toFixed(2)}′<br/>
-            ⇒ <strong>DIP = −${dip.dipArcmin.toFixed(2)}′</strong> (rounded: <strong>−${dip.dipRounded.toFixed(1)}′</strong> · optical horizon = ${dip.horizonDistNM.toFixed(1)} nm)
+            h = ${dip.hFeet.toFixed(1)} ft (${dip.hMeters.toFixed(2)} m)<br/>
+            Bare geom = −${dip.geomArcmin.toFixed(2)}′<br/>
+            Refraction lift = +${dip.refractionSavingsArcmin.toFixed(2)}′<br/>
+            Optical horizon = ${dip.horizonDistNM.toFixed(1)} nm<br/>
+            ⇒ <strong>DIP = −${dip.dipArcmin.toFixed(2)}′</strong> (rounded: <strong>−${dip.dipRounded.toFixed(1)}′</strong>)
           </div>
         </div>
         <details class="tbl-fold">
@@ -126,18 +129,58 @@
     const { utc, alm } = ctx;
     let bodyDetail = '';
 
+    const fmtS = (v, d, u = '') => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(d)}${u}`;
+    const fmtOp = (v, d, u = '') => `${v >= 0 ? '+' : '−'} ${Math.abs(v).toFixed(d)}${u}`;
+
     if (alm.kind === 'sun') {
       const r = alm.rawHr;
+      const T2 = r.T * r.T;
+      const L0_t1 = 36000.76983 * r.T;
+      const L0_t2 = 0.0003032 * T2;
+      const M_t1 = 35999.05029 * r.T;
+      const M_t2 = -0.0001537 * T2;
+      const e_t1 = -0.000042037 * r.T;
+      const e_t2 = -0.0000001267 * T2;
+      const yRA = M.cosD(r.eps) * M.sinD(r.lambda);
+      const xRA = M.cosD(r.lambda);
+      const sinDec = M.sinD(r.eps) * M.sinD(r.lambda);
+
       bodyDetail = `
         <div class="eq-box">
           <div class="eq-label">Active Body: Sun — Keplerian Orbit + Equation of Center (Meeus Ch. 25, ~0.05′)</div>
-          <div class="eq-main">GHA<sub>☉</sub> = (GAST − α) mod 360°, &nbsp;&nbsp; λ<sub>app</sub> = L<sub>0</sub> + C + Δψ − ${frac('20.49″', 'R')}</div>
-          <div class="eq-main">C = (1.9146° − 0.0048°&thinsp;T)&thinsp;sin M + 0.0200°&thinsp;sin 2M + 0.0003°&thinsp;sin 3M</div>
-          <div class="eq-main">α = atan2(cos ε&thinsp;sin λ<sub>app</sub>, cos λ<sub>app</sub>), &nbsp;&nbsp; δ = arcsin(sin ε&thinsp;sin λ<sub>app</sub>)</div>
+          <div class="eq-main">T = ${frac('JD<sub>TT</sub> − 2451545.0', '36525')}</div>
+          <div class="eq-main">L<sub>0</sub> = (280.46646° + 36000.76983°&thinsp;T + 0.0003032°&thinsp;T²) mod 360°</div>
+          <div class="eq-main">M = (357.52911° + 35999.05029°&thinsp;T − 0.0001537°&thinsp;T²) mod 360°</div>
+          <div class="eq-main">e = 0.016708634 − 0.000042037&thinsp;T − 0.0000001267&thinsp;T²</div>
+          <div class="eq-main">C = (1.914602° − 0.004817°&thinsp;T − 0.000014°&thinsp;T²)&thinsp;sin M + (0.019993° − 0.000101°&thinsp;T)&thinsp;sin 2M + 0.000289°&thinsp;sin 3M</div>
+          <div class="eq-main">☉ = (L<sub>0</sub> + C) mod 360°</div>
+          <div class="eq-main">ν = (M + C) mod 360°</div>
+          <div class="eq-main">R = ${frac('1.000001018&thinsp;(1 − e²)', '1 + e&thinsp;cos ν')}</div>
+          <div class="eq-main">λ<sub>app</sub> = (☉ + Δψ − ${frac('20.4898″', 'R')} + Δλ<sub>pert</sub>) mod 360°</div>
+          <div class="eq-main">α = atan2(cos ε&thinsp;sin λ<sub>app</sub>, cos λ<sub>app</sub>)</div>
+          <div class="eq-main">δ = arcsin(sin ε&thinsp;sin λ<sub>app</sub>)</div>
+          <div class="eq-main">GHA<sub>☉</sub> = (GAST − α) mod 360°</div>
+          <div class="eq-main">SD = ${frac('15.9939′', 'R')}</div>
           <div class="eq-sub">
-            L<sub>0</sub> = ${r.L0.toFixed(3)}° · M = ${r.M.toFixed(3)}° · e = ${r.e.toFixed(5)} · C = ${r.C >= 0 ? '+' : ''}${r.C.toFixed(3)}° · ε = ${r.eps.toFixed(4)}° · R = ${r.R.toFixed(5)} AU<br/>
-            GAST (${M.pad2(utc.h)}h) = ${M.fmtDM360(alm.stHr.gast, 1)} · α = ${M.fmtHMS(r.ra)} (${r.ra.toFixed(3)}°)<br/>
-            ⇒ <strong>GHA hr = ${M.fmtDM360(alm.ghaHr, 1)}</strong> · <strong>Dec hr = ${M.fmtDM(alm.decHr, 1, 'N', 'S')}</strong> · orbital SD = ${alm.sdMin.toFixed(2)}′
+            <div class="eq-row"><strong>T</strong> <span class="eq-ann">(Julian centuries since J2000.0, TT)</span> = (${alm.jdeHr.toFixed(5)} − 2451545.0) / 36525 = ${r.T.toFixed(8)}</div>
+            <div class="eq-row"><strong>L<sub>0</sub></strong> <span class="eq-ann">(Sun geometric mean longitude)</span> = (280.46646° ${fmtOp(L0_t1, 4, '°')} ${fmtOp(L0_t2, 5, '°')}) mod 360° = ${r.L0.toFixed(4)}°</div>
+            <div class="eq-row"><strong>M</strong> <span class="eq-ann">(Sun mean anomaly)</span> = (357.52911° ${fmtOp(M_t1, 4, '°')} ${fmtOp(M_t2, 5, '°')}) mod 360° = ${r.M.toFixed(4)}°</div>
+            <div class="eq-row"><strong>e</strong> <span class="eq-ann">(Earth orbital eccentricity)</span> = 0.016708634 ${fmtOp(e_t1, 9)} ${fmtOp(e_t2, 9)} = ${r.e.toFixed(7)}</div>
+            <div class="eq-row"><strong>C</strong> <span class="eq-ann">(Equation of the center)</span> = (${fmtS(r.c1, 4, '°')}) ${fmtOp(r.c2, 4, '°')} ${fmtOp(r.c3, 4, '°')} = ${fmtS(r.C, 4, '°')}</div>
+            <div class="eq-row"><strong>☉</strong> <span class="eq-ann">(Sun true geometric longitude, L<sub>0</sub> + C)</span> = (${r.L0.toFixed(4)}° ${fmtOp(r.C, 4, '°')}) mod 360° = ${r.trueLong.toFixed(4)}°</div>
+            <div class="eq-row"><strong>ν</strong> <span class="eq-ann">(Sun true anomaly, M + C)</span> = (${r.M.toFixed(4)}° ${fmtOp(r.C, 4, '°')}) mod 360° = ${r.trueAnom.toFixed(4)}°</div>
+            <div class="eq-row"><strong>R</strong> <span class="eq-ann">(Earth–Sun radius vector)</span> = 1.000001018(1 − ${r.e.toFixed(7)}²) / (1 + ${r.e.toFixed(7)}·cos ${r.trueAnom.toFixed(4)}°) = ${r.R.toFixed(5)} AU</div>
+            <div class="eq-row"><strong>Δψ</strong> <span class="eq-ann">(Nutation in longitude, Meeus Ch. 22)</span> = ${fmtS(r.dPsi, 5, '°')} (${fmtS(r.dPsiArcsec, 2, '″')})</div>
+            <div class="eq-row"><strong>Δλ<sub>ab</sub></strong> <span class="eq-ann">(Annual aberration, −20.4898″ / R)</span> = −20.4898″ / ${r.R.toFixed(5)} = ${fmtS(r.aberrationDeg, 5, '°')} (${fmtS(r.aberrationDeg * 3600, 2, '″')})</div>
+            <div class="eq-row"><strong>Δλ<sub>pert</sub></strong> <span class="eq-ann">(Planetary perturbations: Venus, Jupiter, Moon)</span> = ${fmtS(r.pertDeg, 5, '°')} (${fmtS(r.pertDeg * 3600, 2, '″')})</div>
+            <div class="eq-row"><strong>λ<sub>app</sub></strong> <span class="eq-ann">(Sun apparent ecliptic longitude)</span> = (${r.trueLong.toFixed(4)}° ${fmtOp(r.dPsi, 5, '°')} ${fmtOp(r.aberrationDeg, 5, '°')} ${fmtOp(r.pertDeg, 5, '°')}) mod 360° = ${r.lambda.toFixed(4)}°</div>
+            <div class="eq-row"><strong>ε</strong> <span class="eq-ann">(True obliquity of the ecliptic, ε<sub>0</sub> + Δε, Meeus Ch. 22)</span> = ${r.eps0.toFixed(5)}° ${fmtOp(r.dEps, 5, '°')} = ${r.eps.toFixed(5)}°</div>
+            <div class="eq-row"><strong>α</strong> <span class="eq-ann">(Apparent right ascension)</span> = atan2(cos ${r.eps.toFixed(4)}°·sin ${r.lambda.toFixed(4)}°, cos ${r.lambda.toFixed(4)}°) = atan2(${yRA < 0 ? '−' : ''}${Math.abs(yRA).toFixed(6)}, ${xRA < 0 ? '−' : ''}${Math.abs(xRA).toFixed(6)}) = ${r.ra.toFixed(4)}° (${M.fmtHMS(r.ra)})</div>
+            <div class="eq-row"><strong>δ</strong> <span class="eq-ann">(Apparent declination)</span> = arcsin(sin ${r.eps.toFixed(4)}°·sin ${r.lambda.toFixed(4)}°) = arcsin(${sinDec < 0 ? '−' : ''}${Math.abs(sinDec).toFixed(6)}) = ${fmtS(r.dec, 4, '°')} (${M.fmtDM(alm.decHr, 1, 'N', 'S')})</div>
+            <div class="eq-row"><strong>GAST (${M.pad2(utc.h)}h)</strong> <span class="eq-ann">(Greenwich Apparent Sidereal Time = GHA ♈&#xFE0E;)</span> = ${alm.stHr.gast.toFixed(4)}° (${M.fmtDM360(alm.stHr.gast, 1)})</div>
+            <div class="eq-row eq-row-out">⇒ <strong>GHA hr</strong> <span class="eq-ann">(Greenwich Hour Angle)</span> = (${alm.stHr.gast.toFixed(4)}° − ${r.ra.toFixed(4)}°) mod 360° = ${alm.ghaHr.toFixed(4)}° = <strong>${M.fmtDM360(alm.ghaHr, 1)}</strong></div>
+            <div class="eq-row eq-row-out">⇒ <strong>Dec hr</strong> <span class="eq-ann">(Apparent declination)</span> = ${fmtS(r.dec, 4, '°')} = <strong>${M.fmtDM(alm.decHr, 1, 'N', 'S')}</strong></div>
+            <div class="eq-row eq-row-out">⇒ <strong>SD</strong> <span class="eq-ann">(Orbital semi-diameter)</span> = 15.9939′ / ${r.R.toFixed(5)} = <strong>${alm.sdMin.toFixed(2)}′</strong></div>
           </div>
         </div>`;
     } else if (alm.kind === 'moon') {
@@ -145,12 +188,21 @@
       bodyDetail = `
         <div class="eq-box">
           <div class="eq-label">Active Body: Moon — 120-Term ELP-2000/82 Series (Meeus Ch. 47, ~0.15′)</div>
-          <div class="eq-main">λ = L′ + ∑ S<sub>l</sub> sin(c<sub>D</sub>D + c<sub>M</sub>M + c<sub>M′</sub>M′ + c<sub>F</sub>F) + Δψ, &nbsp;&nbsp; β = ∑ S<sub>b</sub> sin(…)</div>
-          <div class="eq-main">Δ = 385,000.56 km + ∑ S<sub>r</sub> cos(…), &nbsp;&nbsp; GHA<sub>☾</sub> = (GAST − α) mod 360°</div>
+          <div class="eq-main">λ = L′ + ∑ S<sub>l</sub> sin(c<sub>D</sub>D + c<sub>M</sub>M + c<sub>M′</sub>M′ + c<sub>F</sub>F) + Δψ</div>
+          <div class="eq-main">β = ∑ S<sub>b</sub> sin(c<sub>D</sub>D + c<sub>M</sub>M + c<sub>M′</sub>M′ + c<sub>F</sub>F)</div>
+          <div class="eq-main">Δ = 385,000.56 km + ∑ S<sub>r</sub> cos(c<sub>D</sub>D + c<sub>M</sub>M + c<sub>M′</sub>M′ + c<sub>F</sub>F)</div>
+          <div class="eq-main">GHA<sub>☾</sub> = (GAST − α) mod 360°</div>
           <div class="eq-sub">
-            Heavily perturbed 3-body orbit in Delaunay angles (D=${r.D.toFixed(1)}°, M=${r.M.toFixed(1)}°, M′=${r.Mp.toFixed(1)}°, F=${r.F.toFixed(1)}°)<br/>
-            Distance Δ = <strong>${r.distKm.toFixed(0)} km</strong> · GAST = ${M.fmtDM360(alm.stHr.gast, 1)} · α = ${M.fmtHMS(r.ra)}<br/>
-            ⇒ <strong>GHA hr = ${M.fmtDM360(alm.ghaHr, 1)}</strong> · <strong>Dec hr = ${M.fmtDM(alm.decHr, 1, 'N', 'S')}</strong>
+            <div class="eq-row"><strong>D</strong> <span class="eq-ann">(Moon mean elongation from Sun)</span> = ${r.D.toFixed(2)}°</div>
+            <div class="eq-row"><strong>M</strong> <span class="eq-ann">(Sun mean anomaly)</span> = ${r.M.toFixed(2)}°</div>
+            <div class="eq-row"><strong>M′</strong> <span class="eq-ann">(Moon mean anomaly)</span> = ${r.Mp.toFixed(2)}°</div>
+            <div class="eq-row"><strong>F</strong> <span class="eq-ann">(Moon argument of latitude)</span> = ${r.F.toFixed(2)}°</div>
+            <div class="eq-row"><strong>Δ</strong> <span class="eq-ann">(Earth–Moon center-to-center distance)</span> = <strong>${r.distKm.toFixed(0)} km</strong></div>
+            <div class="eq-row"><strong>GAST (${M.pad2(utc.h)}h)</strong> <span class="eq-ann">(Greenwich Apparent Sidereal Time)</span> = ${alm.stHr.gast.toFixed(4)}° (${M.fmtDM360(alm.stHr.gast, 1)})</div>
+            <div class="eq-row"><strong>α</strong> <span class="eq-ann">(Apparent right ascension)</span> = ${r.ra.toFixed(4)}° (${M.fmtHMS(r.ra)})</div>
+            <div class="eq-row"><strong>δ</strong> <span class="eq-ann">(Apparent declination)</span> = ${fmtS(r.dec, 4, '°')} (${M.fmtDM(alm.decHr, 1, 'N', 'S')})</div>
+            <div class="eq-row eq-row-out">⇒ <strong>GHA hr</strong> <span class="eq-ann">(Greenwich Hour Angle)</span> = (${alm.stHr.gast.toFixed(4)}° − ${r.ra.toFixed(4)}°) mod 360° = <strong>${M.fmtDM360(alm.ghaHr, 1)}</strong></div>
+            <div class="eq-row eq-row-out">⇒ <strong>Dec hr</strong> <span class="eq-ann">(Apparent declination)</span> = <strong>${M.fmtDM(alm.decHr, 1, 'N', 'S')}</strong></div>
           </div>
         </div>`;
     } else if (alm.kind === 'planet') {
@@ -158,12 +210,23 @@
       bodyDetail = `
         <div class="eq-box">
           <div class="eq-label">Active Body: ${alm.label} — JPL Standish (1800–2050) + Kepler’s Equation</div>
-          <div class="eq-main">M = E − e&thinsp;sin E &nbsp;(Newton–Raphson), &nbsp;&nbsp; <strong>r</strong><sub>geo</sub> = <strong>r</strong><sub>planet</sub>(t − τ) − <strong>r</strong><sub>Earth</sub>(t)</div>
-          <div class="eq-main">τ = Δ / c &nbsp;(light-time), &nbsp;&nbsp; GHA = (GAST − α<sub>app</sub>) mod 360°</div>
+          <div class="eq-main">M = E − e&thinsp;sin E &nbsp;<span class="eq-note">(Newton–Raphson)</span></div>
+          <div class="eq-main"><strong>r</strong><sub>geo</sub> = <strong>r</strong><sub>planet</sub>(t − τ) − <strong>r</strong><sub>Earth</sub>(t)</div>
+          <div class="eq-main">τ = Δ / c &nbsp;<span class="eq-note">(light-time delay)</span></div>
+          <div class="eq-main">GHA = (GAST − α<sub>app</sub>) mod 360°</div>
           <div class="eq-sub">
-            a = ${r.helio.a.toFixed(4)} AU · e = ${r.helio.e.toFixed(5)} · M = ${r.helio.M.toFixed(2)}° → E = ${r.helio.E.toFixed(2)}°<br/>
-            Δ = <strong>${r.distAU.toFixed(4)} AU</strong> (τ = ${(r.tauDays * 1440).toFixed(1)} min) · Phase = ${r.phaseAngle.toFixed(1)}° (Jupiter/Saturn add 5:2 resonance terms)<br/>
-            ⇒ <strong>GHA hr = ${M.fmtDM360(alm.ghaHr, 1)}</strong> · <strong>Dec hr = ${M.fmtDM(alm.decHr, 1, 'N', 'S')}</strong>
+            <div class="eq-row"><strong>a</strong> <span class="eq-ann">(Heliocentric semi-major axis)</span> = ${r.helio.a.toFixed(4)} AU</div>
+            <div class="eq-row"><strong>e</strong> <span class="eq-ann">(Orbital eccentricity)</span> = ${r.helio.e.toFixed(5)}</div>
+            <div class="eq-row"><strong>M</strong> <span class="eq-ann">(Mean anomaly)</span> = ${r.helio.M.toFixed(2)}°</div>
+            <div class="eq-row"><strong>E</strong> <span class="eq-ann">(Eccentric anomaly)</span> = ${r.helio.E.toFixed(2)}°</div>
+            <div class="eq-row"><strong>Δ</strong> <span class="eq-ann">(Geocentric distance)</span> = <strong>${r.distAU.toFixed(4)} AU</strong></div>
+            <div class="eq-row"><strong>τ</strong> <span class="eq-ann">(Light-time delay, Δ / c)</span> = ${(r.tauDays * 1440).toFixed(1)} min</div>
+            <div class="eq-row"><strong>Phase</strong> <span class="eq-ann">(Sun–planet–Earth phase angle; Jupiter/Saturn add 5:2 resonance terms)</span> = ${r.phaseAngle.toFixed(1)}°</div>
+            <div class="eq-row"><strong>GAST (${M.pad2(utc.h)}h)</strong> <span class="eq-ann">(Greenwich Apparent Sidereal Time)</span> = ${alm.stHr.gast.toFixed(4)}° (${M.fmtDM360(alm.stHr.gast, 1)})</div>
+            <div class="eq-row"><strong>α<sub>app</sub></strong> <span class="eq-ann">(Apparent right ascension)</span> = ${r.ra.toFixed(4)}° (${M.fmtHMS(r.ra)})</div>
+            <div class="eq-row"><strong>δ<sub>app</sub></strong> <span class="eq-ann">(Apparent declination)</span> = ${fmtS(r.dec, 4, '°')} (${M.fmtDM(alm.decHr, 1, 'N', 'S')})</div>
+            <div class="eq-row eq-row-out">⇒ <strong>GHA hr</strong> <span class="eq-ann">(Greenwich Hour Angle)</span> = (${alm.stHr.gast.toFixed(4)}° − ${r.ra.toFixed(4)}°) mod 360° = <strong>${M.fmtDM360(alm.ghaHr, 1)}</strong></div>
+            <div class="eq-row eq-row-out">⇒ <strong>Dec hr</strong> <span class="eq-ann">(Apparent declination)</span> = <strong>${M.fmtDM(alm.decHr, 1, 'N', 'S')}</strong></div>
           </div>
         </div>`;
     } else {
@@ -172,11 +235,17 @@
         <div class="eq-box">
           <div class="eq-label">Active Body: Star (${alm.label}) — Sidereal Time + Hipparcos Precession</div>
           <div class="eq-main">GMST = 280.460618° + 360.98564737°(JD<sub>UT</sub> − 2451545) + 0.000388°&thinsp;T²</div>
-          <div class="eq-main">GHA ♈︎ = GAST = GMST + Δψ&thinsp;cos ε, &nbsp;&nbsp; SHA<sub>★</sub> = (360° − α<sub>app</sub>) mod 360°</div>
+          <div class="eq-main">GHA ♈&#xFE0E; = GAST = GMST + Δψ&thinsp;cos ε</div>
+          <div class="eq-main">SHA<sub>★</sub> = (360° − α<sub>app</sub>) mod 360°</div>
           <div class="eq-sub">
-            Tabulating one rotating equinox (♈︎) + fixed SHA<sub>★</sub> shrinks 57 hourly star tables into one!<br/>
-            J2000 → +${r.yearsFromJ2000.toFixed(2)} yr: proper motion + IAU precession (ζ=${(r.prec.zeta * 60).toFixed(1)}′, θ=${(r.prec.theta * 60).toFixed(1)}′) + nutation + aberration (20.50″)<br/>
-            ⇒ <strong>GHA ♈︎ hr = ${M.fmtDM360(alm.ghaHr, 1)}</strong> · <strong>SHA = ${M.fmtDM360(alm.shaDeg, 1)}</strong> · <strong>Dec = ${M.fmtDM(alm.decHr, 1, 'N', 'S')}</strong>
+            <div class="eq-row"><span class="eq-ann">Tabulating one rotating equinox (♈&#xFE0E;) + fixed SHA<sub>★</sub> shrinks 57 hourly star tables into one.</span></div>
+            <div class="eq-row"><strong>Δt</strong> <span class="eq-ann">(Epoch offset from J2000.0; proper motion + nutation + 20.50″ aberration)</span> = +${r.yearsFromJ2000.toFixed(2)} yr</div>
+            <div class="eq-row"><strong>ζ</strong> <span class="eq-ann">(IAU 1976 equatorial precession angle)</span> = ${(r.prec.zeta * 60).toFixed(1)}′</div>
+            <div class="eq-row"><strong>θ</strong> <span class="eq-ann">(IAU 1976 pole inclination precession angle)</span> = ${(r.prec.theta * 60).toFixed(1)}′</div>
+            <div class="eq-row"><strong>α<sub>app</sub></strong> <span class="eq-ann">(Apparent right ascension)</span> = ${r.ra.toFixed(4)}° (${M.fmtHMS(r.ra)})</div>
+            <div class="eq-row eq-row-out">⇒ <strong>GHA ♈&#xFE0E; hr</strong> <span class="eq-ann">(Greenwich Hour Angle of Aries)</span> = <strong>${M.fmtDM360(alm.ghaHr, 1)}</strong></div>
+            <div class="eq-row eq-row-out">⇒ <strong>SHA</strong> <span class="eq-ann">(Sidereal Hour Angle, 360° − α<sub>app</sub>)</span> = <strong>${M.fmtDM360(alm.shaDeg, 1)}</strong></div>
+            <div class="eq-row eq-row-out">⇒ <strong>Dec</strong> <span class="eq-ann">(Apparent declination)</span> = ${fmtS(r.dec, 4, '°')} = <strong>${M.fmtDM(alm.decHr, 1, 'N', 'S')}</strong></div>
           </div>
         </div>`;
     }
@@ -211,14 +280,15 @@
           <div class="eq-main">v = (GHA<sub>h+1</sub> − GHA<sub>h</sub>) − Base Rate, &nbsp;&nbsp; d = |Dec<sub>h+1</sub>| − |Dec<sub>h</sub>|</div>
           <div class="eq-main">HP = arcsin${frac('R<sub>E</sub>', 'Δ')} &nbsp;<span class="eq-note">(Moon: 53.9′–61.5′; planets: 8.794″ / Δ<sub>AU</sub>)</span></div>
           <div class="eq-sub">
-            Actual ΔGHA = <strong>${M.fmtDM(alm.actualGhaStepDeg, 2)}/hr</strong> ·
+            Actual ΔGHA = <strong>${M.fmtDM(alm.actualGhaStepDeg, 2)}/hr</strong><br/>
             ${alm.kind === 'sun'
-              ? 'Sun v is <strong>omitted</strong> (always within ±0.25′/hr of 15°).'
+              ? 'v = <strong>omitted</strong> (Sun is always within ±0.25′/hr of 15°)'
               : alm.kind === 'star'
-                ? 'Stars use constant sidereal rate 15°02.46′/hr (v = 0, d = 0).'
-                : `<strong>v = ${M.fmtSignedMin(alm.vMin, 1)}</strong> (excess over ${alm.kind === 'moon' ? '14°19.0′' : '15°00.0′'}/hr).`}<br/>
-            Dec: ${M.fmtDM(alm.decHr, 1, 'N', 'S')} → ${M.fmtDM(alm.decHrNext, 1, 'N', 'S')} ⇒ <strong>d = ${alm.kind === 'star' ? '—' : M.fmtSignedMin(alm.dMin, 1)}</strong>
-            ${alm.kind === 'moon' ? `<br/><strong>HP = ${alm.hpMin.toFixed(1)}′</strong> → feeds Box 3 additional alt. corr. (tag <code>3c</code>)` : alm.bodyId === 'venus' || alm.bodyId === 'mars' ? `<br/>Planet <strong>HP = ${alm.hpMin.toFixed(2)}′</strong> → feeds Box 3 additional alt. corr.` : ''}
+                ? 'v = <strong>0</strong> (constant sidereal rate 15°02.46′/hr)'
+                : `<strong>v = ${M.fmtSignedMin(alm.vMin, 1)}</strong> (excess over ${alm.kind === 'moon' ? '14°19.0′' : '15°00.0′'}/hr)`}<br/>
+            Dec: ${M.fmtDM(alm.decHr, 1, 'N', 'S')} → ${M.fmtDM(alm.decHrNext, 1, 'N', 'S')}<br/>
+            ⇒ <strong>d = ${alm.kind === 'star' ? '0 (constant)' : M.fmtSignedMin(alm.dMin, 1)}</strong>
+            ${alm.kind === 'moon' ? `<br/><strong>HP = ${alm.hpMin.toFixed(1)}′</strong> (feeds Box 3 additional alt. corr., tag <code>3c</code>)` : alm.bodyId === 'venus' || alm.bodyId === 'mars' ? `<br/>Planet <strong>HP = ${alm.hpMin.toFixed(2)}′</strong> (feeds Box 3 additional alt. corr.)` : ''}
           </div>
         </div>
         <details class="tbl-fold" open>
@@ -268,8 +338,9 @@
               ? `Star adds fixed <strong>SHA = ${M.fmtDM360(alm.shaDeg, 1)}</strong> (no v corr).`
               : alm.kind === 'sun'
                 ? 'Sun has no v corr (v ≈ 0).'
-                : `v corr: midpoint <strong>${M.fmtSignedMin(inc.vCorrMidMin, 2)}</strong> vs exact <strong>${M.fmtSignedMin(inc.vCorrExactMin, 2)}</strong>`}<br/>
-            Total GHA: <strong>${M.fmtDM360(usedVals.ghaDeg, 1)}</strong> (direct ephem: ${M.fmtDM360(alm.ghaExact, 1)})
+                : `v corr (midpoint) = <strong>${M.fmtSignedMin(inc.vCorrMidMin, 2)}</strong><br/>v corr (exact) = <strong>${M.fmtSignedMin(inc.vCorrExactMin, 2)}</strong>`}<br/>
+            Total GHA = <strong>${M.fmtDM360(usedVals.ghaDeg, 1)}</strong><br/>
+            Direct ephemeris GHA = ${M.fmtDM360(alm.ghaExact, 1)}
           </div>
           <div class="eq-label">3. Assumed Longitude (Makes LHA an Integer!)</div>
           <div class="eq-main">LHA = (GHA − a-Lon<sub>W</sub>) or (GHA + a-Lon<sub>E</sub>) mod 360°</div>
@@ -277,7 +348,8 @@
             ${ap.aLonHemi === 'W'
               ? `<strong>West rule (“00′ W”):</strong> match GHA min (${M.degToDM360(usedVals.ghaDeg, 1).min.toFixed(1)}′) → subtract → <strong>00.0′</strong>`
               : `<strong>East rule (“60′ E”):</strong> set min = 60′ − ${M.degToDM360(usedVals.ghaDeg, 1).min.toFixed(1)}′ = ${ap.aLonDM.min.toFixed(1)}′ → add → <strong>60.0′</strong>`}<br/>
-            a-Lon = <strong>${M.fmtDM(ap.aLonDeg, 1, 'E', 'W')}</strong> (${M.fmtSignedMin(ap.deltaLonMin, 1)} from DR) ⇒ <strong>LHA = ${ap.lhaInt}°</strong>
+            a-Lon = <strong>${M.fmtDM(ap.aLonDeg, 1, 'E', 'W')}</strong> (${M.fmtSignedMin(ap.deltaLonMin, 1)} from DR)<br/>
+            ⇒ <strong>LHA = ${ap.lhaInt}°</strong>
           </div>
         </div>
         <details class="tbl-fold">
@@ -299,7 +371,7 @@
           <div class="eq-sub">
             ${alm.kind === 'star'
               ? `Star declination is constant over an hour: <strong>${M.fmtDM(usedVals.decDeg, 1, 'N', 'S')}</strong>.`
-              : `d corr = (${M.fmtSignedMin(alm.dMin, 1)}) × ${state.useMidpoint ? `(${utc.m}+0.5)` : (utc.m + utc.s / 60).toFixed(2)}/60 = <strong>${M.fmtSignedMin(usedVals.dCorrMin, 1)}</strong> ⇒ Dec = <strong>${M.fmtDM(usedVals.decDeg, 1, 'N', 'S')}</strong>`}
+              : `d corr = (${M.fmtSignedMin(alm.dMin, 1)}) × ${state.useMidpoint ? `(${utc.m}+0.5)` : (utc.m + utc.s / 60).toFixed(2)}/60 = <strong>${M.fmtSignedMin(usedVals.dCorrMin, 1)}</strong><br/>⇒ Dec = <strong>${M.fmtDM(usedVals.decDeg, 1, 'N', 'S')}</strong>`}
           </div>
           <div class="eq-label">2. Why “dsd corr.” Has a Permanent + Sign!</div>
           <div class="eq-main">${frac('∂H<sub>c</sub>', '∂δ')} = cos q &nbsp;⇒&nbsp; <strong>${frac('∂²H<sub>c</sub>', '∂δ²')} = −tan(H<sub>c</sub>)&thinsp;sin²(q) ≤ 0</strong></div>
@@ -308,9 +380,10 @@
           <div class="eq-main">DSD = d<sub>upper</sub> − d<sub>lower</sub>, &nbsp;&nbsp; <strong>dsd corr. = +${frac('n(1 − n)', '4')}&thinsp;DSD</strong></div>
           <div class="eq-sub">
             Telescoping sum: Δ²H<sub>0</sub> + Δ²H<sub>1</sub> = (d − d<sub>up</sub>) + (d<sub>lo</sub> − d) = −DSD<br/>
-            d<sub>up</sub> (${M.fmtSignedMin(p.dUpper, 1)}) − d<sub>lo</sub> (${M.fmtSignedMin(p.dLower, 1)}) = <strong>DSD ${p.dsd.toFixed(1)}′</strong><br/>
-            Factor n(1−n)/4 = ${p.besselCoeff.toFixed(4)} (peaks at 1/16 at 30′) ⇒ <strong>+${p.dsdCorrExact.toFixed(2)}′</strong> (table: <strong>+${p.dsdCorr.toFixed(1)}′</strong>)<br/>
-            Split linear: <strong>${M.fmtSignedMin(p.tensCorr, 1)}</strong> (tens) + <strong>${M.fmtSignedMin(p.unitsCorr, 1)}</strong> (units) + <strong>${p.dsdCorr.toFixed(1)}′</strong> (dsd) = <strong>${M.fmtSignedMin(p.dCorr, 1)}</strong>
+            DSD = d<sub>up</sub> (${M.fmtSignedMin(p.dUpper, 1)}) − d<sub>lo</sub> (${M.fmtSignedMin(p.dLower, 1)}) = <strong>${p.dsd.toFixed(1)}′</strong><br/>
+            Factor n(1−n)/4 = ${p.besselCoeff.toFixed(4)} (peaks at 1/16 at 30′)<br/>
+            ⇒ dsd corr. = <strong>+${p.dsdCorrExact.toFixed(2)}′</strong> (table: <strong>+${p.dsdCorr.toFixed(1)}′</strong>)<br/>
+            d. corr. = <strong>${M.fmtSignedMin(p.tensCorr, 1)}</strong> (tens) + <strong>${M.fmtSignedMin(p.unitsCorr, 1)}</strong> (units) + <strong>${p.dsdCorr.toFixed(1)}′</strong> (dsd) = <strong>${M.fmtSignedMin(p.dCorr, 1)}</strong>
           </div>
         </div>
         <div class="kv-mini">
@@ -351,7 +424,8 @@
         <div class="eq-label">2. Planet Additional Parallax (${alm.label})</div>
         <div class="eq-main">PA = HP&thinsp;cos H<sub>a</sub>, &nbsp;&nbsp; HP = ${frac('8.794″', 'Δ<sub>AU</sub>')} = ${alm.hpMin.toFixed(2)}′</div>
         <div class="eq-sub">
-          • Refraction (−R): <strong>${M.fmtSignedMin(c.refraction, 2)}</strong> · Parallax: <strong>+${c.parallax.toFixed(2)}′</strong><br/>
+          • Refraction (−R) = <strong>${M.fmtSignedMin(c.refraction, 2)}</strong><br/>
+          • Parallax (+HP cos H<sub>a</sub>) = <strong>+${c.parallax.toFixed(2)}′</strong><br/>
           ⇒ H<sub>o</sub> = <strong>${M.fmtDM(usedVals.hoDeg, 1)}</strong>
         </div>`;
     } else {
@@ -372,7 +446,10 @@
           <div class="eq-label">1. Bennett’s Refraction + Table A4 Temp/Pressure</div>
           <div class="eq-main">R<sub>0</sub> = cot${'('}H<sub>a</sub> + ${frac('7.31', 'H<sub>a</sub> + 4.4')}${')'}, &nbsp; R = R<sub>0</sub>·${frac('P', '1010')}·${frac('283.15', '273.15 + T')}</div>
           <div class="eq-sub">
-            H<sub>a</sub> = ${M.fmtDM(usedVals.haDeg, 1)} → R<sub>0</sub> = ${r.r0.toFixed(2)}′ · factor (${state.tempC}°C, ${state.pressureMb} mb) = ${r.factor.toFixed(4)} → <strong>R = ${r.r.toFixed(2)}′</strong>
+            H<sub>a</sub> = ${M.fmtDM(usedVals.haDeg, 1)}<br/>
+            R<sub>0</sub> = ${r.r0.toFixed(2)}′<br/>
+            T/P factor (${state.tempC}°C, ${state.pressureMb} mb) = ${r.factor.toFixed(4)}<br/>
+            ⇒ <strong>R = ${r.r.toFixed(2)}′</strong>
           </div>
           ${bodyAltHtml}
         </div>
@@ -435,20 +512,25 @@
           <div class="eq-label">1. Law of Cosines for Tabulated Altitude (tab H<sub>c</sub>)</div>
           <div class="eq-main">sin H<sub>c</sub> = sin φ&thinsp;sin δ + cos φ&thinsp;cos δ&thinsp;cos(LHA)</div>
           <div class="eq-sub">
-            φ = ${phiAbs}°${sr.latHemi}, δ<sub>0</sub> = ${dec0Rel >= 0 ? '+' : ''}${dec0Rel}°, LHA = ${sr.lhaInt}°:<br/>
+            φ = ${phiAbs}°${sr.latHemi}<br/>
+            δ<sub>0</sub> = ${dec0Rel >= 0 ? '+' : ''}${dec0Rel}°<br/>
+            LHA = ${sr.lhaInt}°<br/>
             sin H<sub>c</sub> = (${M.sinD(phiAbs).toFixed(5)})(${M.sinD(dec0Rel).toFixed(5)}) + (${M.cosD(phiAbs).toFixed(5)})(${M.cosD(dec0Rel).toFixed(5)})(${M.cosD(sr.lhaInt).toFixed(5)}) = <strong>${p0.sinHc.toFixed(6)}</strong><br/>
             ⇒ <strong>tab H<sub>c</sub> = ${M.fmtDM(p0.hcDeg, 1)}</strong> (exact at δ<sub>0</sub>: ${M.fmtDM(p0.hcDeg, 2)})
           </div>
           <div class="eq-label">2. Azimuth Angle Z (0°–180° from elevated pole)</div>
           <div class="eq-main">cos Z = ${frac('sin δ − sin φ&thinsp;sin H<sub>c</sub>', 'cos φ&thinsp;cos H<sub>c</sub>')} &nbsp;&nbsp;<span class="eq-note">(computed via atan2 to avoid 0°/180° roundoff)</span></div>
           <div class="eq-sub">
-            Meridian angle t = ${tDeg}° → tab Z = ${p0.zDeg.toFixed(1)}° · interpolated for ${sr.decMin.toFixed(1)}′: <strong>Z = ${p229.zDeg.toFixed(1)}°</strong>
+            Meridian angle t = ${tDeg}°<br/>
+            tab Z = ${p0.zDeg.toFixed(1)}°<br/>
+            ⇒ <strong>Z = ${p229.zDeg.toFixed(1)}°</strong> (interpolated for ${sr.decMin.toFixed(1)}′)
           </div>
           <div class="eq-label">3. First Difference d &amp; Final H<sub>c</sub></div>
           <div class="eq-main">d = H<sub>c</sub>(δ<sub>0</sub> + 1°) − H<sub>c</sub>(δ<sub>0</sub>) = <strong>${M.fmtSignedMin(p229.d, 1)}</strong>, &nbsp;&nbsp; H<sub>c</sub> = tab H<sub>c</sub> + d.&thinsp;corr.</div>
           <div class="eq-sub">
-            ${M.fmtDM(usedVals.tabHcDeg, 1)} ${M.fmtSignedMin(usedVals.srDCorr, 1)} = <strong>${M.fmtDM(usedVals.hcDeg, 1)}</strong>
-            (exact trig: ${M.fmtDM(sr.exact.hcDeg, 2)}, residual: <strong>${M.fmtSignedMin((usedVals.hcDeg - sr.exact.hcDeg) * 60, 2)}</strong>)
+            H<sub>c</sub> = ${M.fmtDM(usedVals.tabHcDeg, 1)} ${M.fmtSignedMin(usedVals.srDCorr, 1)} = <strong>${M.fmtDM(usedVals.hcDeg, 1)}</strong><br/>
+            Exact trig H<sub>c</sub> = ${M.fmtDM(sr.exact.hcDeg, 2)}<br/>
+            Residual = <strong>${M.fmtSignedMin((usedVals.hcDeg - sr.exact.hcDeg) * 60, 2)}</strong>
           </div>
         </div>
         <details class="tbl-fold" open>
@@ -469,7 +551,8 @@
         <div class="eq-box">
           <div class="eq-main">a = |H<sub>o</sub> − H<sub>c</sub>| × 60 nm</div>
           <div class="eq-sub">
-            H<sub>o</sub> = <strong>${M.fmtDM(usedVals.hoDeg, 1)}</strong> (T) vs H<sub>c</sub> = <strong>${M.fmtDM(usedVals.hcDeg, 1)}</strong> (A)<br/>
+            H<sub>o</sub> = <strong>${M.fmtDM(usedVals.hoDeg, 1)}</strong> (T)<br/>
+            H<sub>c</sub> = <strong>${M.fmtDM(usedVals.hcDeg, 1)}</strong> (A)<br/>
             ⇒ <strong>a = ${intercept.aNM.toFixed(1)} nm ${intercept.dirWord.toUpperCase()} (${intercept.dir})</strong><br/>
             <em>${intercept.dir === 'T'
               ? 'H<sub>o</sub> &gt; H<sub>c</sub> ⇒ smaller zenith distance ⇒ closer to GP (Toward).'
@@ -478,7 +561,8 @@
           <div class="eq-label">Active True Azimuth Rule</div>
           <div class="eq-sub">
             ${ruleText}<br/>
-            Z = ${usedVals.zDeg.toFixed(1)}° ⇒ <strong>Z<sub>n</sub> = ${usedVals.znDeg.toFixed(1)}° True</strong>
+            Z = ${usedVals.zDeg.toFixed(1)}°<br/>
+            ⇒ <strong>Z<sub>n</sub> = ${usedVals.znDeg.toFixed(1)}° True</strong>
           </div>
         </div>
         <div class="kv-mini vertical">
