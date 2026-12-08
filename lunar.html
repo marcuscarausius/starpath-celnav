@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clearing the Lunar Distance — Interactive Stark Tables &amp; Formula Lab</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="lunar.css" />
+</head>
+<body>
+  <!-- ═══════════════════════════ TOP ADMIRALTY HEADER ═══════════════════════════ -->
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="brand-stars" viewBox="0 0 110 26" aria-hidden="true">
+          <g fill="#d9b061">
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(0,-6) scale(0.85)" />
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(22,-13) scale(0.92)" />
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(46,-17) scale(1.0)" />
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(71,-13) scale(0.92)" />
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(92,-6) scale(0.85)" />
+          </g>
+        </svg>
+        <div>
+          <h1>Celestial Navigation · Clearing the Lunar Distance (Stark Tables)</h1>
+          <p class="subtitle">Guided Bruce Stark Lunar Forms (Pages 1–3) — find Universal Time (GMT) &amp; Longitude by sextant without a chronometer</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a href="index.html" class="btn-ghost btn-nav-link" title="Switch to Form 104 Sight Reduction Lab">← Form 104</a>
+        <div class="text-size-ctrl" role="group" aria-label="Text size">
+          <button type="button" class="btn-ghost btn-sz" id="btn-font-dec" title="Decrease text size">A−</button>
+          <button type="button" class="btn-ghost btn-sz" id="btn-font-reset" title="Reset text size">100%</button>
+          <button type="button" class="btn-ghost btn-sz" id="btn-font-inc" title="Increase text size">A+</button>
+        </div>
+        <button type="button" class="btn-ghost" id="btn-print" title="Print filled Stark Lunar Form">Print Form</button>
+      </div>
+    </div>
+
+    <!-- Preset Worked Lunar Sights Strip -->
+    <div class="preset-bar">
+      <div class="preset-inner">
+        <span class="preset-label">Worked Lunars:</span>
+        <div id="preset-buttons" class="preset-buttons"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════ CONTROL RIBBON ═══════════════════════════ -->
+  <section class="control-ribbon no-print">
+    <div class="control-inner">
+      <div class="ctrl-group">
+        <span class="ctrl-title">Table Mode</span>
+        <div class="seg-toggle" role="group" aria-label="Lookup mode">
+          <button type="button" id="mode-formula" class="seg-btn active" title="Compute all Stark Tables live from exact mathematical formulae">ƒ Formula Auto-Fill</button>
+          <button type="button" id="mode-manual" class="seg-btn" title="Enter values from your printed Stark Tables yourself">✎ Manual Practice</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-title">Layout</span>
+        <div class="seg-toggle" role="group" aria-label="View layout">
+          <button type="button" id="view-guided" class="seg-btn active" title="Show acronym headers above and live linked formula cards below every section">Guided (Acronyms + ƒ)</button>
+          <button type="button" id="view-compact" class="seg-btn" title="Collapse inline notes so the Stark form stacks tightly like the printed PDF">Compact Stark Form</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-title">Altitudes</span>
+        <div class="seg-toggle" role="group" aria-label="Altitude source">
+          <button type="button" id="opt-alt-measured" class="seg-btn active" title="Option 1: Measure Moon & Body Hs with sextant and apply Stark Table 1">Opt 1: Measured H<sub>s</sub> (Tbl 1)</button>
+          <button type="button" id="opt-alt-computed" class="seg-btn" title="Option 2: No horizon! Compute Hc from DR & invert via Stark WWP + WWRef">Opt 2: Calc H<sub>c</sub> (W.W.)</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group ctrl-checks">
+        <label class="chk-pill" title="Round each table output to Bruce Stark's printed precision (5-place K, 0.1' D, 4-place T7/T8)">
+          <input type="checkbox" id="opt-round-stark" checked />
+          <span>Stark table rounding</span>
+        </label>
+        <label class="chk-pill" id="wrap-check-manual" style="display:none;" title="Compare your manual Stark table entries against exact formulae">
+          <input type="checkbox" id="opt-check-manual" checked />
+          <span>Check vs ƒ</span>
+        </label>
+      </div>
+
+      <div class="ctrl-group ctrl-atmo" title="Atmospheric conditions for Bennett refraction & Table 6 contraction (standard: 10°C, 1010 mb)">
+        <span class="ctrl-title">Atmo</span>
+        <div class="atmo-inputs">
+          <label>T <input type="number" id="in-temp" step="1" min="-40" max="55" value="14" />°C</label>
+          <label>P <input type="number" id="in-press" step="1" min="920" max="1060" value="1016" />mb</label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════ STICKY COLOR LEGEND & JUMP BAR ═══════════════════════════ -->
+  <nav class="legend-bar no-print" aria-label="Box source color key and section navigation">
+    <div class="legend-inner">
+      <div class="legend-group">
+        <span class="legend-title">Color Key <small>(hover or click to spotlight)</small>:</span>
+        <button type="button" class="leg-chip leg-ext" data-filter-src="ext">
+          <span class="leg-glyph">◎</span> <strong>External Input</strong> <em>(sextant, watch, DR)</em>
+        </button>
+        <button type="button" class="leg-chip leg-tbl" data-filter-src="tbl">
+          <span class="leg-glyph">ƒ</span> <strong>Table Lookup / Formula</strong> <em>(Stark Tables 1–8, K, G, NA)</em>
+        </button>
+        <button type="button" class="leg-chip leg-calc" data-filter-src="calc">
+          <span class="leg-glyph">=</span> <strong>Calculation</strong> <em>(arithmetic on form)</em>
+        </button>
+        <button type="button" class="leg-chip leg-copy" data-filter-src="copy">
+          <span class="leg-glyph">↳</span> <strong>Copied / Constant</strong> <em>(carried forward)</em>
+        </button>
+      </div>
+      <div class="jump-links">
+        <a href="#sec-1">1·Altitudes &amp; Q</a>
+        <a href="#sec-2">2·Clear D</a>
+        <a href="#sec-3">3·D#1 &amp; D#2</a>
+        <a href="#sec-4">4·GMT &amp; Lon</a>
+        <a href="#sec-p3">p.3·Adj Alt</a>
+        <a href="#sec-visuals">Visuals</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ═══════════════════════════ MAIN SINGLE-COLUMN WORKSPACE ═══════════════════════════ -->
+  <main class="page-container">
+    <!-- Active Preset Story -->
+    <div class="story-banner no-print" id="story-banner">
+      <span class="story-icon">☾</span>
+      <span id="story-text">Hover or click any tagged box (<code>L1a</code>, <code>L1b</code>, <code>L2a</code>…) or formula card below it to spotlight how Stark’s tables connect.</span>
+    </div>
+
+    <!-- Per-table Hybrid Practice Strip -->
+    <div class="hybrid-strip no-print">
+      <span class="hybrid-lbl">Per-table source (click to practice one Stark table at a time):</span>
+      <button type="button" class="src-chip is-formula" data-sec="tbl1">1·Tbl 1 / W.W.: <b>ƒ</b></button>
+      <button type="button" class="src-chip is-formula" data-sec="tbl23">1·Tbl 2 &amp; 3 (Q): <b>ƒ</b></button>
+      <button type="button" class="src-chip is-formula" data-sec="tbl456">2·Tbl 4–6 (SD): <b>ƒ</b></button>
+      <button type="button" class="src-chip is-formula" data-sec="kgauss">2·Table K: <b>ƒ</b></button>
+      <button type="button" class="src-chip is-formula" data-sec="almanac">1·Almanac HP: <b>ƒ</b></button>
+      <button type="button" class="src-chip is-formula" data-sec="tbl78">4·Tbl 7 &amp; 8: <b>ƒ</b></button>
+      <button type="button" class="src-chip-reset" id="btn-copy-to-manual" title="Pre-fill Manual fields with current formula values so you can edit them">Seed manual from ƒ</button>
+    </div>
+
+    <!-- ═══════════════════ THE PAPER SHEET: STARK LUNAR WORK FORMS ═══════════════════ -->
+    <article class="form104-sheet" id="lunar-sheet">
+      <svg class="f104-arrows" id="lunar-arrows" aria-hidden="true"></svg>
+
+      <!-- Sheet Masthead -->
+      <div class="f104-masthead">
+        <div class="f104-logo">
+          <svg viewBox="0 0 90 18" class="mast-stars" aria-hidden="true">
+            <g fill="#1a2229">
+              <circle cx="8" cy="13" r="2.2"/><circle cx="26" cy="7.5" r="2.5"/><circle cx="45" cy="4.5" r="2.8"/><circle cx="64" cy="7.5" r="2.5"/><circle cx="82" cy="13" r="2.2"/>
+            </g>
+          </svg>
+          <div class="mast-word">STARPATH<sub> · Stark Tables</sub></div>
+        </div>
+        <div class="f104-doc-title">Clearing the Lunar Distance &amp; Finding GMT</div>
+      </div>
+      <div class="f104-rule-double"></div>
+
+      <div class="f104-banner">
+        Bruce Stark Lunar Work Forms (Pages 1–3) — Haversine, Table K, Gaussians &amp; Proportional Logs
+        <span class="f104-banner-mode" id="banner-mode-tag">Formula Mode</span>
+      </div>
+
+      <!-- ── SIGHT SETUP METADATA GRID (Inputs common to Pages 1 & 2) ── -->
+      <div class="lunar-setup-grid">
+        <div class="ls-cell src-ext" data-src="ext">
+          <span class="clbl">GMT Date &amp; Companion Body <i class="sg sg-ext">◎</i></span>
+          <div class="ls-row-inline">
+            <input type="date" id="in-date" class="finp-date" aria-label="GMT Date" />
+            <select id="in-other-body" class="fsel-body" aria-label="Companion celestial body"></select>
+          </div>
+        </div>
+
+        <div class="ls-cell src-ext" data-src="ext" title="Watch/Estimated GMT at the time of Lunar Distance sight (sets Preceding/Following Almanac hours & measures Watch Error)">
+          <span class="clbl">Watch GMT (approx) <i class="sg sg-ext">◎</i></span>
+          <div class="dm-inline">
+            <input type="number" id="in-wgmt-h" min="0" max="23" class="finp w-deg" aria-label="Watch GMT hour" />h
+            <input type="number" id="in-wgmt-m" min="0" max="59" class="finp w-deg" aria-label="Watch GMT minute" />m
+            <input type="number" id="in-wgmt-s" min="0" max="59" step="1" class="finp w-deg" aria-label="Watch GMT second" />s
+          </div>
+        </div>
+
+        <div class="ls-cell src-ext" data-src="ext" title="Dead Reckoning Position (needed for Option 2 Computed Hc and Longitude adjustment)">
+          <span class="clbl">DR Position (Lat / Lon) <i class="sg sg-ext">◎</i></span>
+          <div class="ls-row-inline">
+            <div class="dm-inline">
+              <input type="number" id="in-drlat-d" min="0" max="89" class="finp w-deg" />°
+              <input type="number" id="in-drlat-m" min="0" max="59.9" step="0.1" class="finp w-min" />′
+              <select id="in-drlat-h" class="fsel-hemi"><option value="N">N</option><option value="S">S</option></select>
+            </div>
+            <div class="dm-inline">
+              <input type="number" id="in-drlon-d" min="0" max="179" class="finp w-deg3" />°
+              <input type="number" id="in-drlon-m" min="0" max="59.9" step="0.1" class="finp w-min" />′
+              <select id="in-drlon-h" class="fsel-hemi"><option value="W">W</option><option value="E">E</option></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="ls-cell src-ext" data-src="ext" title="Sextant Index Correction, Instrument Error, Height of Eye & Sighted Limbs">
+          <span class="clbl">Sextant IC, Inst, HE &amp; Limbs <i class="sg sg-ext">◎</i></span>
+          <div class="ls-row-inline">
+            <span class="dm-inline"><span class="ls-mini-lbl">IC</span><select id="in-ic-sign" class="fsel-tiny"><option value="1">+off</option><option value="-1">−on</option></select><input type="number" id="in-ic-m" min="0" max="59.9" step="0.1" class="finp w-he" />′</span>
+            <span class="dm-inline"><span class="ls-mini-lbl">Inst</span><select id="in-inst-sign" class="fsel-tiny"><option value="1">+off</option><option value="-1">−on</option></select><input type="number" id="in-inst-m" min="0" max="20" step="0.1" class="finp w-he" />′</span>
+          </div>
+          <div class="ls-row-inline">
+            <span class="dm-inline"><span class="ls-mini-lbl">HE</span><input type="number" id="in-he" min="0" max="200" step="0.5" class="finp w-he" /><select id="in-he-unit" class="fsel-hemi"><option value="ft">ft</option><option value="m">m</option></select></span>
+            <span class="dm-inline"><span class="ls-mini-lbl">Dist</span><select id="in-moon-dist-limb" class="fsel-tiny" title="Moon limb tangent to other body in Lunar Distance sight"><option value="near">Near (+)</option><option value="far">Far (−)</option></select></span>
+            <span id="wrap-moon-alt-limb" class="dm-inline"><span class="ls-mini-lbl">☾Alt</span><select id="in-moon-alt-limb" class="fsel-tiny"><option value="LL">LL</option><option value="UL">UL</option></select></span>
+            <span id="wrap-other-alt-limb" class="dm-inline"><span class="ls-mini-lbl">☉Alt</span><select id="in-other-alt-limb" class="fsel-tiny"><option value="LL">LL</option><option value="UL">UL</option></select></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═════════════════════ SECTION 1: PAGE 1 TOP — Sa, Ma, Ma~Sa, TABLES 2 & 3, Q, H~H ═════════════════════ -->
+      <section class="form-band" id="sec-1">
+        <header class="acronym-header guided-only no-print">
+          <div class="ah-title-row">
+            <span class="ah-step">Section 1 · Page 1 Top</span>
+            <h2>Apparent Center Altitudes (S<sub>a</sub>, M<sub>a</sub>), Refraction/Parallax (Tables 2 &amp; 3), Q &amp; H~H</h2>
+            <span class="ah-goal">Establish both bodies’ apparent center altitudes, compute their vertical refraction/parallax shift and cosine factor Q, and find true altitude difference H~H.</span>
+          </div>
+          <dl class="acronym-grid">
+            <div><dt>Hs / Hc</dt><dd><strong>Sextant / Computed Altitude</strong> — Option 1 uses measured <code>Hs</code> + Table 1; Option 2 uses DR-computed <code>Hc</code> + Wrong-Way tables</dd></div>
+            <div><dt>Table 1</dt><dd><strong>Measured-Altitude Adjustment</strong> — combines Horizon Dip and limb Semidiameter to convert <code>Hs</code> to center altitude</dd></div>
+            <div><dt>WWP / WWRef</dt><dd><strong>Wrong-Way Parallax / Refraction</strong> — inverts true <code>Hc</code> backward into apparent center altitudes (no horizon needed!)</dd></div>
+            <div><dt>Sa / Ma</dt><dd><strong>Apparent Center Altitudes</strong> — Other Body (<code>Sa</code>) and Moon (<code>Ma</code>) before refraction &amp; parallax</dd></div>
+            <div><dt>Ma ~ Sa</dt><dd><strong>Apparent Altitude Difference</strong> — always larger minus smaller (<code>subtract lesser</code>)</dd></div>
+            <div><dt>HP / p</dt><dd><strong>Horizontal Parallax</strong> — Moon’s HP from Almanac (<code>54′–61′</code>) and optional Venus/Mars parallax <code>p</code></dd></div>
+            <div><dt>Table 2 &amp; 3</dt><dd><strong>Refraction &amp; Parallax + Q</strong> — Moon (main HP + tenths sidebar) and Other Body vertical shift &amp; log-cosine factor</dd></div>
+            <div><dt>Q</dt><dd><strong>Log-Cosine Clearing Factor</strong> — <code>−log<sub>10</sub>(cos M·cos S / cos M<sub>a</sub>·cos S<sub>a</sub>)</code> with 6th decimal after comma</dd></div>
+            <div><dt>H ~ H</dt><dd><strong>True Altitude Difference</strong> — <code>|M − S|</code>: subtract sum when <code>Sa &gt; Ma</code> (left <code>−</code>), add sum when <code>Ma &gt; Sa</code> (right <code>+</code>)</dd></div>
+          </dl>
+        </header>
+
+        <div class="box-scroll">
+          <div class="f104-row-wrap">
+            <div class="box-badge badge-tall">1</div>
+            <div class="s1-grid">
+              <!-- Column 1: Other Body (Sa) & Left (-) Branch -->
+              <div class="s1-col-sa" id="col-alt-left">
+                <div class="s1-head">
+                  <span><span class="s1-body-glyph" id="s1-other-icon">☉̲</span> <span id="s1-other-label">Sun</span></span>
+                  <span class="ctag ctag-table guided-only">L1a</span>
+                </div>
+
+                <!-- Measured Hs (Option 1) -->
+                <div class="st-row src-ext linkable" id="row-sa-hs" data-src="ext" data-flink="L1a">
+                  <div class="st-lbl">Hs <i class="sg sg-ext">◎</i></div>
+                  <div class="st-val">
+                    <input type="number" id="in-hso-d" min="0" max="89" class="finp w-deg" aria-label="Other body Hs deg" />°
+                    <input type="number" id="in-hso-m" min="0" max="59.9" step="0.1" class="finp w-min" aria-label="Other body Hs min" />′
+                  </div>
+                </div>
+                <!-- Computed Hc (Option 2) -->
+                <div class="st-row src-calc linkable" id="row-sa-hc" data-src="calc" data-flink="L1a" style="display:none;">
+                  <div class="st-lbl">Hc (DR) <i class="sg sg-calc">=</i></div>
+                  <div class="st-val"><span class="fval" id="out-hco-d">30</span>° <span class="fval" id="out-hco-m">48.0</span>′</div>
+                </div>
+
+                <!-- Table 1 or WWRef -->
+                <div class="st-row lookup-cell src-tbl linkable" id="row-sa-t1" data-src="tbl" data-sec="tbl1" data-flink="L1a">
+                  <div class="st-lbl"><div class="lbl-flex"><span id="lbl-sa-t1">Table 1</span> <span class="badge-f" data-fsec="tbl1">ƒ</span></div></div>
+                  <div class="st-val">
+                    <span class="fval" id="out-sa-corr">+14.0′</span>
+                    <input type="number" step="0.1" class="minp num-r w-min" id="man-sa-corr" data-mkey="saCorrMin" />
+                    <span class="chk-delta" id="chk-sa-corr"></span>
+                  </div>
+                </div>
+
+                <!-- Sa Result -->
+                <div class="st-row is-result src-calc linkable" data-src="calc" data-flink="L1a">
+                  <div class="st-lbl big">Sa <i class="sg sg-calc">=</i></div>
+                  <div class="st-val"><span class="fval" id="out-sa-d">30</span>° <span class="fval" id="out-sa-m">50.0</span>′</div>
+                </div>
+
+                <!-- Subtract lesser (when Sa >= Ma) -->
+                <div class="st-row src-copy linkable" data-src="copy" data-flink="L1c">
+                  <div class="st-lbl">subtract lesser <i class="sg sg-copy">↳</i></div>
+                  <div class="st-val"><span class="fval" id="out-sa-less-d">—</span>° <span class="fval" id="out-sa-less-m">—</span>′</div>
+                </div>
+                <div class="st-row is-thick-top src-calc linkable" data-src="calc" data-flink="L1c">
+                  <div class="st-lbl">Ma ~ Sa <i class="sg sg-calc">=</i></div>
+                  <div class="st-val"><span class="fval" id="out-masa-l-d">—</span>° <span class="fval" id="out-masa-l-m">—</span>′</div>
+                </div>
+                <div class="st-row src-copy linkable" id="anchor-c-l" data-src="copy" data-flink="L1c">
+                  <div class="st-lbl"><span class="sign-pill minus">−</span> (round)</div>
+                  <div class="st-val"><span class="fval" id="out-c-l">—</span></div>
+                </div>
+                <div class="st-row is-result src-calc linkable" data-src="calc" data-flink="L1c">
+                  <div class="st-lbl big">H ~ H <i class="sg sg-calc">=</i> <span class="ctag ctag-calc guided-only">L1c</span></div>
+                  <div class="st-val"><span class="fval" id="out-hh-l-d">—</span>° <span class="fval" id="out-hh-l-m">—</span>′</div>
+                </div>
+              </div>
+
+              <!-- Column 2: Stark "or" Cross-Over Bridge -->
+              <div class="s1-col-cross">
+                <span class="or-badge">or</span>
+                <span class="or-arrow-pill" id="alt-or-arrow">Sa ↘</span>
+                <small style="font-size:0.66rem;color:var(--ink-muted);line-height:1.15;">Put lesser under greater</small>
+              </div>
+
+              <!-- Column 3: Moon (Ma) & Right (+) Branch -->
+              <div class="s1-col-ma" id="col-alt-right">
+                <div class="s1-head">
+                  <span><span class="s1-body-glyph" id="s1-moon-icon">☾̲</span> Moon</span>
+                  <span class="ctag ctag-table guided-only">L1a</span>
+                </div>
+
+                <!-- Measured Hs (Option 1) -->
+                <div class="st-row src-ext linkable" id="row-ma-hs" data-src="ext" data-flink="L1a">
+                  <div class="st-lbl">Hs <i class="sg sg-ext">◎</i></div>
+                  <div class="st-val">
+                    <input type="number" id="in-hsm-d" min="0" max="89" class="finp w-deg" aria-label="Moon Hs deg" />°
+                    <input type="number" id="in-hsm-m" min="0" max="59.9" step="0.1" class="finp w-min" aria-label="Moon Hs min" />′
+                  </div>
+                </div>
+                <!-- Computed Hc (Option 2) -->
+                <div class="st-row src-calc linkable" id="row-ma-hc" data-src="calc" data-flink="L1a" style="display:none;">
+                  <div class="st-lbl">Hc (DR) <i class="sg sg-calc">=</i></div>
+                  <div class="st-val"><span class="fval" id="out-hcm-d">48</span>° <span class="fval" id="out-hcm-m">30.0</span>′</div>
+                </div>
+
+                <!-- Option 1: Table 1 -->
+                <div class="st-row lookup-cell src-tbl linkable" id="row-ma-t1" data-src="tbl" data-sec="tbl1" data-flink="L1a">
+                  <div class="st-lbl"><div class="lbl-flex">Table 1 <span class="badge-f" data-fsec="tbl1">ƒ</span></div></div>
+                  <div class="st-val">
+                    <span class="fval" id="out-ma-corr">+13.8′</span>
+                    <input type="number" step="0.1" class="minp num-r w-min" id="man-ma-corr" data-mkey="maCorrMin" />
+                    <span class="chk-delta" id="chk-ma-corr"></span>
+                  </div>
+                </div>
+                <!-- Option 2: WWP & WWRef -->
+                <div class="st-row lookup-cell src-tbl linkable" id="row-ma-wwp" data-src="tbl" data-sec="tbl1" data-flink="L1a" style="display:none;">
+                  <div class="st-lbl"><div class="lbl-flex">WWP (−) <span class="badge-f" data-fsec="tbl1">ƒ</span></div></div>
+                  <div class="st-val">
+                    <span class="fval" id="out-ma-wwp">−38.2′</span>
+                    <input type="number" step="0.1" class="minp num-r w-min" id="man-ma-wwp" data-mkey="maWwpMin" />
+                    <span class="chk-delta" id="chk-ma-wwp"></span>
+                  </div>
+                </div>
+                <div class="st-row lookup-cell src-tbl linkable" id="row-ma-wwref" data-src="tbl" data-sec="tbl1" data-flink="L1a" style="display:none;">
+                  <div class="st-lbl"><div class="lbl-flex">WWRef (+) <span class="badge-f" data-fsec="tbl1">ƒ</span></div></div>
+                  <div class="st-val">
+                    <span class="fval" id="out-ma-wwref">+0.9′</span>
+                    <input type="number" step="0.1" class="minp num-r w-min" id="man-ma-wwref" data-mkey="maWwrefMin" />
+                    <span class="chk-delta" id="chk-ma-wwref"></span>
+                  </div>
+                </div>
+
+                <!-- Ma Result -->
+                <div class="st-row is-result src-calc linkable" id="anchor-ma" data-src="calc" data-flink="L1a">
+                  <div class="st-lbl big">Ma <i class="sg sg-calc">=</i></div>
+                  <div class="st-val"><span class="fval" id="out-ma-d">48</span>° <span class="fval" id="out-ma-m">09.8</span>′</div>
+                </div>
+
+                <!-- Subtract lesser (when Ma > Sa) -->
+                <div class="st-row src-copy linkable" data-src="copy" data-flink="L1c">
+                  <div class="st-lbl">subtract lesser <i class="sg sg-copy">↳</i></div>
+                  <div class="st-val"><span class="fval" id="out-ma-less-d">30</span>° <span class="fval" id="out-ma-less-m">50.0</span>′</div>
+                </div>
+                <div class="st-row is-thick-top src-calc linkable" data-src="calc" data-flink="L1c">
+                  <div class="st-lbl">Ma ~ Sa <i class="sg sg-calc">=</i></div>
+                  <div class="st-val"><span class="fval" id="out-masa-r-d">17</span>° <span class="fval" id="out-masa-r-m">19.8</span>′</div>
+                </div>
+                <div class="st-row src-copy linkable" id="anchor-c-r" data-src="copy" data-flink="L1c">
+                  <div class="st-lbl"><span class="sign-pill plus">+</span> (round)</div>
+                  <div class="st-val"><span class="fval" id="out-c-r">39.8′</span></div>
+                </div>
+                <div class="st-row is-result src-calc linkable" data-src="calc" data-flink="L1c">
+                  <div class="st-lbl big">H ~ H <i class="sg sg-calc">=</i> <span class="ctag ctag-calc guided-only">L1c</span></div>
+                  <div class="st-val"><span class="fval" id="out-hh-r-d">17</span>° <span class="fval" id="out-hh-r-m">59.6</span>′</div>
+                </div>
+              </div>
+
+              <!-- Column 4: Almanac HP + Table 2 (main + sidebar) + Table 3 -> Sum & Q -->
+              <div class="s1-col-t23">
+                <div class="t23-hp-bar lookup-cell src-tbl linkable" data-src="tbl" data-sec="almanac" data-flink="L1b">
+                  <span style="font-size:0.78rem;font-weight:700;">from Almanac, Moon’s <strong>H.P.</strong> <span class="badge-f" data-fsec="almanac">ƒ</span></span>
+                  <div style="display:flex;align-items:center;gap:4px;">
+                    <span class="fval" id="out-hp-moon">57.9′</span>
+                    <input type="number" step="0.1" min="53" max="62" class="minp num-r w-min" id="man-hp-moon" data-mkey="hpMoon" />
+                    <span class="chk-delta" id="chk-hp-moon"></span>
+                  </div>
+                  <div id="wrap-p-other" style="display:none;align-items:center;gap:4px;font-size:0.76rem;font-weight:700;">
+                    <span>Venus/Mars p =</span>
+                    <span class="fval" id="out-p-other">0.30′</span>
+                    <input type="number" step="0.01" min="0" max="1" class="minp num-r w-tiny" id="man-p-other" data-mkey="pOther" />
+                    <span class="chk-delta" id="chk-p-other"></span>
+                  </div>
+                </div>
+
+                <div class="t23-row t23-hdr">
+                  <div>Stark Tables 2 &amp; 3 <span class="ctag ctag-table guided-only">L1b</span></div>
+                  <div>Ref/Par (′)</div>
+                  <div>Q (×10⁻⁵, 6th)</div>
+                </div>
+
+                <!-- Table 2 Main Row -->
+                <div class="t23-row lookup-cell src-tbl linkable" id="anchor-t2" data-src="tbl" data-sec="tbl23" data-flink="L1b">
+                  <div class="t23-cell" style="justify-content:flex-start;font-weight:700;font-size:0.76rem;">
+                    <span id="lbl-t2-main">Table 2 (HP 57′)</span> <span class="badge-f" data-fsec="tbl23">ƒ</span>
+                  </div>
+                  <div class="t23-cell">
+                    <span class="fval" id="out-t2-main-c">37.40′</span>
+                    <input type="number" step="0.01" class="minp num-r w-min" id="man-t2-main-c" data-mkey="t2MainC" />
+                    <span class="chk-delta" id="chk-t2-main-c"></span>
+                  </div>
+                  <div class="t23-cell">
+                    <span class="fval" id="out-t2-main-q">524,1</span>
+                    <input type="number" step="0.1" class="minp num-r w-min" id="man-t2-main-q" data-mkey="t2MainQ" />
+                    <span class="chk-delta" id="chk-t2-main-q"></span>
+                  </div>
+                </div>
+
+                <!-- Table 2 Sidebar HP Tenths Row -->
+                <div class="t23-row lookup-cell src-tbl linkable" data-src="tbl" data-sec="tbl23" data-flink="L1b">
+                  <div class="t23-cell" style="justify-content:flex-start;font-weight:700;font-size:0.76rem;">
+                    <span id="lbl-t2-rem">Sidebar (+0.9′)</span>
+                  </div>
+                  <div class="t23-cell">
+                    <span class="fval" id="out-t2-rem-c">0.60′</span>
+                    <input type="number" step="0.01" class="minp num-r w-min" id="man-t2-rem-c" data-mkey="t2RemC" />
+                    <span class="chk-delta" id="chk-t2-rem-c"></span>
+                  </div>
+                  <div class="t23-cell">
+                    <span class="fval" id="out-t2-rem-q">8,4</span>
+                    <input type="number" step="0.1" class="minp num-r w-min" id="man-t2-rem-q" data-mkey="t2RemQ" />
+                    <span class="chk-delta" id="chk-t2-rem-q"></span>
+                  </div>
+                </div>
+
+                <!-- Table 3 Other Body Row -->
+                <div class="t23-row lookup-cell src-tbl linkable" data-src="tbl" data-sec="tbl23" data-flink="L1b">
+                  <div class="t23-cell" style="justify-content:flex-start;font-weight:700;font-size:0.76rem;">
+                    <span id="lbl-t3-body">Table 3 (Sun)</span>
+                  </div>
+                  <div class="t23-cell">
+                    <span class="fval" id="out-t3-c">1.52′</span>
+                    <input type="number" step="0.01" class="minp num-r w-min" id="man-t3-c" data-mkey="t3C" />
+                    <span class="chk-delta" id="chk-t3-c"></span>
+                  </div>
+                  <div class="t23-cell">
+                    <span class="fval" id="out-t3-q">1,3</span>
+                    <input type="number" step="0.1" class="minp num-r w-min" id="man-t3-q" data-mkey="t3Q" />
+                    <span class="chk-delta" id="chk-t3-q"></span>
+                  </div>
+                </div>
+
+                <!-- Sum Row (Rounded C -> Left/Right H~H; Q -> Section 2!) -->
+                <div class="t23-row t23-sum src-calc linkable" id="anchor-t23-sumrow" data-src="calc" data-flink="L1b">
+                  <div class="t23-cell" style="justify-content:flex-start;font-weight:800;font-size:0.78rem;">
+                    Add (=) <i class="sg sg-calc">=</i>
+                  </div>
+                  <div class="t23-cell" id="anchor-csum" title="Rounded to 0.1' and carried left to H~H">
+                    <span class="fval" id="out-t23-sum-c">39.52′ → 39.5′</span>
+                  </div>
+                  <div class="t23-cell" id="anchor-q-src" title="Summed Q carried down to Section 2">
+                    <span class="q-shield">Q <span id="out-q-sum">533,8</span></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="formula-tether guided-only no-print" id="fband-l1"></div>
+      </section>
+
+      <!-- ═════════════════════ SECTION 2: PAGE 1 BOTTOM — TABLES 4–6, Da, TABLE K, GAUSSIANS -> CLEARED D ═════════════════════ -->
+      <section class="form-band" id="sec-2">
+        <div class="flow-bridge guided-only no-print">
+          <span>↓ Carry <strong>M<sub>a</sub> ~ S<sub>a</sub></strong>, <strong>H ~ H</strong>, and <strong>Q</strong> down from Section 1 to clear your sextant lunar distance <strong>D<sub>s</sub> → D</strong></span>
+        </div>
+
+        <header class="acronym-header guided-only no-print">
+          <div class="ah-title-row">
+            <span class="ah-step">Section 2 · Page 1 Bottom</span>
+            <h2>Clearing the Lunar Distance: Tables 4–6, D<sub>a</sub>, Table K, half + Q &amp; Gaussians → Cleared D</h2>
+            <span class="ah-goal">Remove limb semidiameters, refraction, and lunar parallax to obtain the true geocentric center-to-center distance D.</span>
+          </div>
+          <dl class="acronym-grid">
+            <div><dt>Table 4 / 5</dt><dd><strong>Augmented Moon SD / Sun SD</strong> — converts limb-to-limb sextant angle into center-to-center distance</dd></div>
+            <div><dt>Table 6</dt><dd><strong>Low Sun or Moon</strong> — subtracts oblique differential-refraction flattening (<code>ΔR<sub>v</sub>·cos²θ</code>) below ~25°</dd></div>
+            <div><dt>Ds → Da</dt><dd><strong>Sextant → Apparent Distance</strong> — adds <code>off +</code> (Near limb, +IC) and subtracts <code>on −</code> (Far limb, −IC)</dd></div>
+            <div><dt>K</dt><dd><strong>Stark Table K</strong> — negative log-haversine <code>−log<sub>10</sub>(hav θ)</code> to 5 decimals (<code>X.XX|XXX</code>)</dd></div>
+            <div><dt>half + Q</dt><dd><strong>Scaled Apparent Term</strong> — <code>½[K(D<sub>a</sub>−M<sub>a</sub>~S<sub>a</sub>) + K(D<sub>a</sub>+M<sub>a</sub>~S<sub>a</sub>)] + Q</code> (6th digit after comma, then rounded to 5)</dd></div>
+            <div><dt>Gaussian (G)</dt><dd><strong>Addition Logarithm</strong> — <code>log<sub>10</sub>(1 + 10<sup>−ΔK</sup>)</code> turns <code>hav D = 10<sup>−K₁</sup> + 10<sup>−K₂</sup></code> into one subtraction</dd></div>
+            <div><dt>D</dt><dd><strong>Cleared Lunar Distance</strong> — true geocentric angle read back out of Table K (compared against Almanac D#1 &amp; D#2)</dd></div>
+          </dl>
+        </header>
+
+        <div class="box-scroll">
+          <div class="f104-row-wrap">
+            <div class="box-badge badge-tall">2</div>
+            <div style="flex:1;display:flex;flex-direction:column;">
+              <div class="s2-grid">
+                <!-- Left Panel: off+/on-, Ds -> Da, Da ± (Ma~Sa) -->
+                <div class="s2-panel">
+                  <div class="s2-panel-head">
+                    <span>Sextant Distance (D<sub>s</sub>) → Apparent Distance (D<sub>a</sub>)</span>
+                    <span class="ctag ctag-calc guided-only">L2a · L2b</span>
+                  </div>
+                  <div class="offon-row offon-hdr">
+                    <div class="offon-lbl">Correction</div>
+                    <div class="offon-cell" style="justify-content:center;">off <strong>+</strong></div>
+                    <div class="offon-cell" style="justify-content:center;">on <strong>−</strong></div>
+                  </div>
+                  <div class="offon-row src-ext linkable" data-src="ext" data-flink="L2a">
+                    <div class="offon-lbl">Index error (IC) <i class="sg sg-ext">◎</i></div>
+                    <div class="offon-cell"><span class="fval" id="out-ic-off">1.4′</span></div>
+                    <div class="offon-cell"><span class="fval" id="out-ic-on">—</span></div>
+                  </div>
+                  <div class="offon-row src-ext linkable" data-src="ext" data-flink="L2a">
+                    <div class="offon-lbl">Instrument <i class="sg sg-ext">◎</i></div>
+                    <div class="offon-cell"><span class="fval" id="out-inst-off">—</span></div>
+                    <div class="offon-cell"><span class="fval" id="out-inst-on">—</span></div>
+                  </div>
+                  <div class="offon-row src-copy linkable" id="anchor-limb-row" data-src="copy" data-flink="L2a">
+                    <div class="offon-lbl">Moon’s Limb Near? / Far? <i class="sg sg-copy">↳</i></div>
+                    <div class="offon-cell" id="cell-limb-off"><span class="fval" id="out-limb-off">32.1′</span></div>
+                    <div class="offon-cell" id="cell-limb-on"><span class="fval" id="out-limb-on">—</span></div>
+                  </div>
+
+                  <!-- Ds input -->
+                  <div class="st-row is-thick-top src-ext linkable" data-src="ext" data-flink="L2a">
+                    <div class="st-lbl big">Ds <i class="sg sg-ext">◎</i></div>
+                    <div class="st-val">
+                      <span style="font-size:0.72rem;color:var(--ink-muted);margin-right:auto;">(Sextant Distance)</span>
+                      <input type="number" id="in-ds-d" min="5" max="155" class="finp w-deg3" aria-label="Ds degrees" />°
+                      <input type="number" id="in-ds-m" min="0" max="59.9" step="0.1" class="finp w-min" aria-label="Ds minutes" />′
+                    </div>
+                  </div>
+                  <div class="st-row src-calc linkable" data-src="calc" data-flink="L2a">
+                    <div class="st-lbl">Ds + (off +) <i class="sg sg-calc">=</i></div>
+                    <div class="st-val">
+                      <span class="fval" id="out-ds-offsum-d">61</span>° <span class="fval" id="out-ds-offsum-m">03.5</span>′
+                      <span class="fval" id="out-ds-onsum" style="margin-left:0.65rem;color:var(--coral);">− 0.0′</span>
+                    </div>
+                  </div>
+                  <div class="st-row is-result src-calc linkable" data-src="calc" data-flink="L2a">
+                    <div class="st-lbl big">Da <i class="sg sg-calc">=</i></div>
+                    <div class="st-val"><span class="fval" id="out-da-d">61</span>° <span class="fval" id="out-da-m">03.5</span>′</div>
+                  </div>
+                  <div class="st-row src-copy linkable" data-src="copy" data-flink="L2b">
+                    <div class="st-lbl">Ma ~ Sa <i class="sg sg-copy">↳</i></div>
+                    <div class="st-val"><span class="fval" id="out-s2-masa-d">17</span>° <span class="fval" id="out-s2-masa-m">19.8</span>′</div>
+                  </div>
+                  <div class="st-row is-thick-top src-calc linkable" data-src="calc" data-flink="L2b">
+                    <div class="st-lbl">Da − (Ma~Sa) <i class="sg sg-calc">=</i></div>
+                    <div class="st-val"><span class="fval" id="out-da-minus-d">43</span>° <span class="fval" id="out-da-minus-m">43.7</span>′ → K</div>
+                  </div>
+                  <div class="st-row src-calc linkable" data-src="calc" data-flink="L2b">
+                    <div class="st-lbl">Da + (Ma~Sa) <i class="sg sg-calc">=</i></div>
+                    <div class="st-val"><span class="fval" id="out-da-plus-d">78</span>° <span class="fval" id="out-da-plus-m">23.3</span>′ → K</div>
+                  </div>
+                </div>
+
+                <!-- Right Panel: Tables 4, 5, 6 (top) + Table K, half, Q -> K1 (bottom) -->
+                <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                  <!-- Tables 4, 5, 6 -->
+                  <div class="s2-panel">
+                    <div class="s2-panel-head">
+                      <span>Tables 4, 5 &amp; 6 — Semidiameters &amp; Low Contraction</span>
+                      <span class="ctag ctag-table guided-only">L2a</span>
+                    </div>
+                    <div class="st-row lookup-cell src-tbl linkable" data-src="tbl" data-sec="tbl456" data-flink="L2a">
+                      <div class="st-lbl"><div class="lbl-flex">Table 4 (☾ SD) <span class="badge-f" data-fsec="tbl456">ƒ</span></div></div>
+                      <div class="st-val">
+                        <span class="fval" id="out-t4">15.92′</span>
+                        <input type="number" step="0.01" class="minp num-r w-min" id="man-t4" data-mkey="t4" />
+                        <span class="chk-delta" id="chk-t4"></span>
+                      </div>
+                    </div>
+                    <div class="st-row lookup-cell src-tbl linkable" id="row-t5-sun" data-src="tbl" data-sec="tbl456" data-flink="L2a">
+                      <div class="st-lbl">SUN? Table 5</div>
+                      <div class="st-val">
+                        <span class="fval" id="out-t5">16.25′</span>
+                        <input type="number" step="0.01" class="minp num-r w-min" id="man-t5" data-mkey="t5" />
+                        <span class="chk-delta" id="chk-t5"></span>
+                      </div>
+                    </div>
+                    <div class="st-row src-calc linkable" data-src="calc" data-flink="L2a">
+                      <div class="st-lbl">Sum (4 + 5) <i class="sg sg-calc">=</i></div>
+                      <div class="st-val"><span class="fval" id="out-t45-sum">32.17′</span></div>
+                    </div>
+                    <div class="st-row lookup-cell src-tbl linkable" id="row-t6" data-src="tbl" data-sec="tbl456" data-flink="L2a">
+                      <div class="st-lbl">LOW sun/moon? Tbl 6 (−)</div>
+                      <div class="st-val">
+                        <span class="fval" id="out-t6">0.01′</span>
+                        <input type="number" step="0.01" class="minp num-r w-min" id="man-t6" data-mkey="t6" />
+                        <span class="chk-delta" id="chk-t6"></span>
+                      </div>
+                    </div>
+                    <div class="st-row is-result src-calc linkable" id="anchor-t456" data-src="calc" data-flink="L2a">
+                      <div class="st-lbl">Net (round) ← <i class="sg sg-calc">=</i></div>
+                      <div class="st-val"><span class="fval" id="out-t456-net">32.16′ → 32.2′</span></div>
+                    </div>
+                  </div>
+
+                  <!-- Table K + half + Q -->
+                  <div class="s2-panel">
+                    <div class="s2-panel-head">
+                      <span>Table K, Half &amp; Q → Scaled Log Term (K<sub>1</sub>)</span>
+                      <span class="ctag ctag-table guided-only">L2c</span>
+                    </div>
+                    <div class="st-row lookup-cell src-tbl linkable" data-src="tbl" data-sec="kgauss" data-flink="L2c">
+                      <div class="st-lbl"><div class="lbl-flex">K [Da − Ma~Sa] <span class="badge-f" data-fsec="kgauss">ƒ</span></div></div>
+                      <div class="st-val">
+                        <span class="fval k-val" id="out-k-diff">0.85|831</span>
+                        <input type="number" step="0.00001" class="minp num-r w-min" id="man-k-diff" data-mkey="kDiff" />
+                        <span class="chk-delta" id="chk-k-diff"></span>
+                      </div>
+                    </div>
+                    <div class="st-row lookup-cell src-tbl linkable" data-src="tbl" data-sec="kgauss" data-flink="L2c">
+                      <div class="st-lbl">K [Da + Ma~Sa]</div>
+                      <div class="st-val">
+                        <span class="fval k-val" id="out-k-sum">0.39|856</span>
+                        <input type="number" step="0.00001" class="minp num-r w-min" id="man-k-sum" data-mkey="kSum" />
+                        <span class="chk-delta" id="chk-k-sum"></span>
+                      </div>
+                    </div>
+                    <div class="st-row src-calc linkable" data-src="calc" data-flink="L2c">
+                      <div class="st-lbl">Sum (add) <i class="sg sg-calc">=</i></div>
+                      <div class="st-val"><span class="fval k-val" id="out-k-twosum">1.25|687</span></div>
+                    </div>
+                    <div class="st-row src-calc linkable" data-src="calc" data-flink="L2c">
+                      <div class="st-lbl">↓ half <i class="sg sg-calc">=</i></div>
+                      <div class="st-val"><span class="fval k-val" id="out-k-half">0.62|843,5</span></div>
+                    </div>
+                    <div class="st-row src-copy linkable" id="anchor-q-dst" data-src="copy" data-flink="L2c">
+                      <div class="st-lbl"><strong>Q</strong> (add) <i class="sg sg-copy">↳</i></div>
+                      <div class="st-val"><span class="fval k-val" id="out-s2-q">0.00|533,8</span></div>
+                    </div>
+                    <div class="st-row is-result src-calc linkable" data-src="calc" data-flink="L2c">
+                      <div class="st-lbl">K<sub>1</sub> (round) <i class="sg sg-calc">=</i></div>
+                      <div class="st-val"><span class="fval k-val" id="out-k-halfq">0.63|377</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Gaussian Clearing Box -> CLEARED LUNAR DISTANCE D! -->
+              <div class="gauss-box linkable" data-flink="L2d">
+                <div class="gauss-grid">
+                  <div class="gauss-left-info">
+                    <div class="g-row src-copy" data-src="copy">
+                      <span class="mini-lbl">H ~ H <i class="sg sg-copy">↳</i></span>
+                      <span class="mini-val"><span id="out-s2-hh-d">17</span>° <span id="out-s2-hh-m">59.6</span>′</span>
+                    </div>
+                    <div class="d-final-cell src-calc" data-src="calc">
+                      <div class="d-final-top">
+                        <span class="d-final-lbl">D <span class="ctag ctag-table guided-only">L2d</span></span>
+                        <span class="d-final-num"><span id="out-D-d">61</span>° <span id="out-D-m">12.6</span>′</span>
+                      </div>
+                      <div><span class="b5-err-pill" id="out-D-vs-exact">vs exact: +0.00′</span></div>
+                    </div>
+                  </div>
+
+                  <!-- Left Gaussian Column: K(H~H) -->
+                  <div class="gauss-col">
+                    <div class="g-row lookup-cell src-tbl" data-src="tbl" data-sec="kgauss">
+                      <span class="g-tag">K(H~H) <span class="badge-f" data-fsec="kgauss">ƒ</span></span>
+                      <span class="fval k-val" id="out-k-hh">1.61|284</span>
+                      <input type="number" step="0.00001" class="minp num-r w-min" id="man-k-hh" data-mkey="kHH" />
+                      <span class="chk-delta" id="chk-k-hh"></span>
+                    </div>
+                    <div class="g-row src-copy" data-src="copy" id="s2-g-left-sub">—</div>
+                    <div class="g-row src-calc" data-src="calc" id="s2-g-left-res">—</div>
+                  </div>
+
+                  <!-- Right Gaussian Column: K1 (half + Q) -->
+                  <div class="gauss-col">
+                    <div class="g-row src-copy" data-src="copy">
+                      <span class="g-tag">K<sub>1</sub> (from half+Q)</span>
+                      <span class="mini-val" style="color:var(--ink-muted);font-size:0.74rem;">(see above ↑)</span>
+                    </div>
+                    <div class="g-row src-tbl" data-src="tbl" id="s2-g-right-sub">—</div>
+                    <div class="g-row src-calc" data-src="calc" id="s2-g-right-res">—</div>
+                  </div>
+                </div>
+                <div class="g-branch-bar">
+                  <span id="s2-g-branch">Possibility 1: Right K ≤ Left K</span>
+                  <span>Invert highlighted <strong>K(D)</strong> in Table K → <strong>Cleared Lunar Distance D</strong></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="formula-tether guided-only no-print" id="fband-l2"></div>
+      </section>
+
+      <!-- ═════════════════════ SECTION 3: PAGE 2 TOP & MID — ALMANAC WHOLE-HOUR DISTANCES D#1 & D#2 ═════════════════════ -->
+      <section class="form-band" id="sec-3">
+        <div class="flow-bridge guided-only no-print">
+          <span>↓ Turn to <strong>Stark Form Page 2</strong>: compute exact Almanac lunar distances at the <strong>Preceding Hour (D#1)</strong> and <strong>Following Hour (D#2)</strong></span>
+        </div>
+
+        <header class="acronym-header guided-only no-print">
+          <div class="ah-title-row">
+            <span class="ah-step">Section 3 · Page 2</span>
+            <h2>Almanac Whole-Hour Lunar Distances: Preceding Hour (D#1) &amp; Following Hour (D#2)</h2>
+            <span class="ah-goal">Use whole-hour Nautical Almanac GHA &amp; Dec with Table K, log Dec., and Gaussians to bracket your cleared D.</span>
+          </div>
+          <dl class="acronym-grid">
+            <div><dt>STAR: S.H.A. + G.H.A. ♈︎</dt><dd><strong>Star GHA</strong> — add Sidereal Hour Angle + GHA of Aries (subtract 360° if ≥ 360°)</dd></div>
+            <div><dt>G.H.A. difference</dt><dd><strong>Polar Angle ΔGHA</strong> — difference between Moon and Companion GHA (if &gt; 180°, use 360° − diff)</dd></div>
+            <div><dt>Dec. difference</dt><dd><strong>Declination Spread</strong> — Same N/S name: subtract; Contrary N/S name: add</dd></div>
+            <div><dt>log Dec.</dt><dd><strong>Stark log Dec. Table</strong> — <code>−log<sub>10</sub>(cos δ) ≥ 0</code>, added directly to <code>K(ΔGHA)</code></dd></div>
+            <div><dt>D#1 / D#2</dt><dd><strong>Computed Whole-Hour Distances</strong> — exact geocentric separation at Preceding and Following whole GMT hours</dd></div>
+          </dl>
+        </header>
+
+        <div class="box-scroll">
+          <div class="f104-row-wrap">
+            <div class="box-badge badge-tall">3</div>
+            <div class="p2-dual-grid">
+              <!-- PRECEDING HOUR -> D#1 -->
+              <div class="p2-hr-card">
+                <div class="p2-hr-head">
+                  <span>Previous Hour → <strong>D#1</strong> · <span id="h1-date">23 Jan 2026</span></span>
+                  <span class="hr-pill" id="h1-hr">22h 00m</span>
+                </div>
+                <div class="p2-top-split">
+                  <div class="p2-gha-col linkable" data-flink="L3a">
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">Moon GHA <i class="sg sg-tbl">ƒ</i></span><span class="mini-val"><span id="h1-mgha-d">000</span>° <span id="h1-mgha-m">00.0</span>′</span></div>
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl"><span id="h1-ogha-lbl">Sun</span> GHA <i class="sg sg-tbl">ƒ</i></span><span class="mini-val"><span id="h1-ogha-d">000</span>° <span id="h1-ogha-m">00.0</span>′</span></div>
+                    <div class="mini-row sum-line src-calc" data-src="calc"><span class="mini-lbl">GHA difference <i class="sg sg-calc">=</i></span><span class="mini-val"><span id="h1-dgha-d">00</span>° <span id="h1-dgha-m">00.0</span>′ → K</span></div>
+                  </div>
+                  <div class="p2-star-col linkable" id="h1-star-block" data-flink="L3a">
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">STAR: S.H.A.</span><span class="mini-val"><span id="h1-sha-d">—</span>° <span id="h1-sha-m">—</span>′</span></div>
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">G.H.A. ♈&#xFE0E;</span><span class="mini-val"><span id="h1-aries-d">—</span>° <span id="h1-aries-m">—</span>′</span></div>
+                    <div class="mini-row sum-line src-calc" id="h1-star360-row" data-src="calc"><span class="mini-lbl">Sum / −360?</span><span class="mini-val" style="font-size:0.74rem;white-space:nowrap;"><span id="h1-starsum-d">—</span>°<span id="h1-starsum-m">—</span>′ → <span id="h1-starg-d">—</span>°<span id="h1-starg-m">—</span>′</span></div>
+                  </div>
+                </div>
+                <div class="p2-mid-split">
+                  <div class="p2-dec-col linkable" data-flink="L3a">
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">Moon Dec</span><span class="mini-val"><span id="h1-mdec-d">00</span>° <span id="h1-mdec-m">00.0</span>′ <b id="h1-mdec-h">N</b></span></div>
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl"><span id="h1-odec-lbl">Sun</span> Dec</span><span class="mini-val"><span id="h1-odec-d">00</span>° <span id="h1-odec-m">00.0</span>′ <b id="h1-odec-h">S</b></span></div>
+                    <div class="mini-row sum-line src-calc" data-src="calc"><span class="mini-lbl">Dec diff <span class="rule-tag" id="h1-dec-rule">Same</span></span><span class="mini-val"><span id="h1-ddec-d">00</span>° <span id="h1-ddec-m">00.0</span>′ → K</span></div>
+                  </div>
+                  <div class="p2-k-col linkable" data-flink="L3b">
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">K(ΔGHA) <i class="sg sg-tbl">ƒ</i></span><span class="mini-val k-val" id="h1-kgha">0.00|000</span></div>
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">log Dec 1</span><span class="mini-val k-val" id="h1-ldec1">0.00|000</span></div>
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">log Dec 2</span><span class="mini-val k-val" id="h1-ldec2">0.00|000</span></div>
+                    <div class="mini-row sum-line src-calc" data-src="calc"><span class="mini-lbl">Right Sum K<sub>R</sub></span><span class="mini-val k-val" id="h1-krsum">0.00|000</span></div>
+                  </div>
+                </div>
+                <div class="gauss-grid linkable" data-flink="L3b">
+                  <div class="gauss-left-info">
+                    <div class="d-final-cell src-calc" data-src="calc">
+                      <span class="d-final-lbl">D#1 <span class="ctag ctag-table guided-only">L3b</span></span>
+                      <span class="d-final-num"><span id="h1-D-d">60</span>° <span id="h1-D-m">54.6</span>′</span>
+                    </div>
+                  </div>
+                  <div class="gauss-col">
+                    <div class="g-row src-tbl" data-src="tbl"><span class="g-tag">K(ΔDec)</span><span class="k-val" id="h1-kdec">0.00|000</span></div>
+                    <div class="g-row src-copy" data-src="copy" id="h1-g-left-sub">—</div>
+                    <div class="g-row src-calc" data-src="calc" id="h1-g-left-res">—</div>
+                  </div>
+                  <div class="gauss-col">
+                    <div class="g-row src-copy" data-src="copy"><span class="g-tag">K<sub>R</sub> (above ↑)</span></div>
+                    <div class="g-row src-tbl" data-src="tbl" id="h1-g-right-sub">—</div>
+                    <div class="g-row src-calc" data-src="calc" id="h1-g-right-res">—</div>
+                  </div>
+                </div>
+                <div class="g-branch-bar"><span id="h1-g-branch">Possibility 1</span></div>
+              </div>
+
+              <!-- FOLLOWING HOUR -> D#2 -->
+              <div class="p2-hr-card">
+                <div class="p2-hr-head">
+                  <span>Following Hour → <strong>D#2</strong> · <span id="h2-date">23 Jan 2026</span></span>
+                  <span class="hr-pill" id="h2-hr">23h 00m</span>
+                </div>
+                <div class="p2-top-split">
+                  <div class="p2-gha-col linkable" data-flink="L3a">
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">Moon GHA <i class="sg sg-tbl">ƒ</i></span><span class="mini-val"><span id="h2-mgha-d">000</span>° <span id="h2-mgha-m">00.0</span>′</span></div>
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl"><span id="h2-ogha-lbl">Sun</span> GHA <i class="sg sg-tbl">ƒ</i></span><span class="mini-val"><span id="h2-ogha-d">000</span>° <span id="h2-ogha-m">00.0</span>′</span></div>
+                    <div class="mini-row sum-line src-calc" data-src="calc"><span class="mini-lbl">GHA difference <i class="sg sg-calc">=</i></span><span class="mini-val"><span id="h2-dgha-d">00</span>° <span id="h2-dgha-m">00.0</span>′ → K</span></div>
+                  </div>
+                  <div class="p2-star-col linkable" id="h2-star-block" data-flink="L3a">
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">STAR: S.H.A.</span><span class="mini-val"><span id="h2-sha-d">—</span>° <span id="h2-sha-m">—</span>′</span></div>
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">G.H.A. ♈&#xFE0E;</span><span class="mini-val"><span id="h2-aries-d">—</span>° <span id="h2-aries-m">—</span>′</span></div>
+                    <div class="mini-row sum-line src-calc" id="h2-star360-row" data-src="calc"><span class="mini-lbl">Sum / −360?</span><span class="mini-val" style="font-size:0.74rem;white-space:nowrap;"><span id="h2-starsum-d">—</span>°<span id="h2-starsum-m">—</span>′ → <span id="h2-starg-d">—</span>°<span id="h2-starg-m">—</span>′</span></div>
+                  </div>
+                </div>
+                <div class="p2-mid-split">
+                  <div class="p2-dec-col linkable" data-flink="L3a">
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">Moon Dec</span><span class="mini-val"><span id="h2-mdec-d">00</span>° <span id="h2-mdec-m">00.0</span>′ <b id="h2-mdec-h">N</b></span></div>
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl"><span id="h2-odec-lbl">Sun</span> Dec</span><span class="mini-val"><span id="h2-odec-d">00</span>° <span id="h2-odec-m">00.0</span>′ <b id="h2-odec-h">S</b></span></div>
+                    <div class="mini-row sum-line src-calc" data-src="calc"><span class="mini-lbl">Dec diff <span class="rule-tag" id="h2-dec-rule">Same</span></span><span class="mini-val"><span id="h2-ddec-d">00</span>° <span id="h2-ddec-m">00.0</span>′ → K</span></div>
+                  </div>
+                  <div class="p2-k-col linkable" data-flink="L3b">
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">K(ΔGHA) <i class="sg sg-tbl">ƒ</i></span><span class="mini-val k-val" id="h2-kgha">0.00|000</span></div>
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">log Dec 1</span><span class="mini-val k-val" id="h2-ldec1">0.00|000</span></div>
+                    <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">log Dec 2</span><span class="mini-val k-val" id="h2-ldec2">0.00|000</span></div>
+                    <div class="mini-row sum-line src-calc" data-src="calc"><span class="mini-lbl">Right Sum K<sub>R</sub></span><span class="mini-val k-val" id="h2-krsum">0.00|000</span></div>
+                  </div>
+                </div>
+                <div class="gauss-grid linkable" data-flink="L3b">
+                  <div class="gauss-left-info">
+                    <div class="d-final-cell src-calc" data-src="calc">
+                      <span class="d-final-lbl">D#2 <span class="ctag ctag-table guided-only">L3b</span></span>
+                      <span class="d-final-num"><span id="h2-D-d">61</span>° <span id="h2-D-m">25.9</span>′</span>
+                    </div>
+                  </div>
+                  <div class="gauss-col">
+                    <div class="g-row src-tbl" data-src="tbl"><span class="g-tag">K(ΔDec)</span><span class="k-val" id="h2-kdec">0.00|000</span></div>
+                    <div class="g-row src-copy" data-src="copy" id="h2-g-left-sub">—</div>
+                    <div class="g-row src-calc" data-src="calc" id="h2-g-left-res">—</div>
+                  </div>
+                  <div class="gauss-col">
+                    <div class="g-row src-copy" data-src="copy"><span class="g-tag">K<sub>R</sub> (above ↑)</span></div>
+                    <div class="g-row src-tbl" data-src="tbl" id="h2-g-right-sub">—</div>
+                    <div class="g-row src-calc" data-src="calc" id="h2-g-right-res">—</div>
+                  </div>
+                </div>
+                <div class="g-branch-bar"><span id="h2-g-branch">Possibility 1</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="formula-tether guided-only no-print" id="fband-l3"></div>
+      </section>
+
+      <!-- ═════════════════════ SECTION 4: PAGE 2 BOTTOM — TABLES 7 & 8 -> COMPUTED GMT & LONGITUDE ═════════════════════ -->
+      <section class="form-band" id="sec-4">
+        <div class="flow-bridge guided-only no-print">
+          <span>↓ Interpolate <strong>D</strong> between <strong>D#1</strong> and <strong>D#2</strong> via Stark <strong>Tables 7 &amp; 8</strong> to read exact <strong>Universal Time (GMT)</strong>, Watch Error &amp; Longitude</span>
+        </div>
+
+        <header class="acronym-header guided-only no-print">
+          <div class="ah-title-row">
+            <span class="ah-step">Section 4 · Page 2 Bottom</span>
+            <h2>Proportional Time Interpolation (Tables 7 &amp; 8) → Computed GMT, Watch Error &amp; Longitude</h2>
+            <span class="ah-goal">Convert the arc fraction into exact minutes and seconds past the Preceding Hour, then check your watch error &amp; longitude shift.</span>
+          </div>
+          <dl class="acronym-grid">
+            <div><dt>D ~ D#1</dt><dd><strong>Arc Past Preceding Hour</strong> — magnitude of <code>|D − D#1|</code> in arcminutes</dd></div>
+            <div><dt>D#2 ~ D#1</dt><dd><strong>Total Hourly Motion</strong> — magnitude of <code>|D#2 − D#1|</code> in arcminutes (~<code>20′–38′/hr</code>)</dd></div>
+            <div><dt>Table 7</dt><dd><strong>Arc Proportional Log</strong> — <code>log<sub>10</sub>(240.0′ / Δ′)</code> to 4 decimals</dd></div>
+            <div><dt>Table 8</dt><dd><strong>Time Proportional Log</strong> — <code>log<sub>10</sub>(3600 s / t<sub>s</sub>)</code> → read out <code>min. sec.</code></dd></div>
+            <div><dt>Watch Error / Lon</dt><dd><strong>GMT<sub>lunar</sub> − GMT<sub>watch</sub></strong> — every <code>4 s</code> of time error equals <code>1′</code> of Longitude</dd></div>
+          </dl>
+        </header>
+
+        <div class="box-scroll">
+          <div class="f104-row-wrap">
+            <div class="box-badge badge-strip">4</div>
+            <div class="s4-grid">
+              <!-- Left: Authentic Stark Table 7 / Table 8 Interpolation Block -->
+              <div class="t78-table linkable" data-flink="L4a">
+                <div class="t78-row offon-hdr">
+                  <div class="t78-cell">Arc Diff</div>
+                  <div class="t78-cell">Minutes (′)</div>
+                  <div class="t78-cell" style="justify-content:center;">Table</div>
+                  <div class="t78-cell">Log Value <span class="ctag ctag-table guided-only">L4a</span></div>
+                </div>
+                <div class="t78-row lookup-cell src-tbl" data-src="tbl" data-sec="tbl78">
+                  <div class="t78-cell">D ~ D#1</div>
+                  <div class="t78-cell"><span class="fval" id="out-dd1">18.0′</span></div>
+                  <div class="t78-cell" style="justify-content:center;font-weight:800;">7 <span class="badge-f" data-fsec="tbl78">ƒ</span></div>
+                  <div class="t78-cell">
+                    <span class="fval" id="out-t7-num">1.1249</span>
+                    <input type="number" step="0.0001" class="minp num-r w-min" id="man-t7-num" data-mkey="t7Num" />
+                    <span class="chk-delta" id="chk-t7-num"></span>
+                  </div>
+                </div>
+                <div class="t78-row lookup-cell src-tbl" data-src="tbl" data-sec="tbl78">
+                  <div class="t78-cell">D#2 ~ D#1</div>
+                  <div class="t78-cell"><span class="fval" id="out-d2d1">31.3′</span></div>
+                  <div class="t78-cell" style="justify-content:center;font-weight:800;">7 &nbsp;<strong>−</strong></div>
+                  <div class="t78-cell">
+                    <span class="fval" id="out-t7-den">0.8847</span>
+                    <input type="number" step="0.0001" class="minp num-r w-min" id="man-t7-den" data-mkey="t7Den" />
+                    <span class="chk-delta" id="chk-t7-den"></span>
+                  </div>
+                </div>
+                <div class="t78-row t8-out src-calc" data-src="calc">
+                  <div class="t78-cell">Elapsed</div>
+                  <div class="t78-cell" style="font-weight:900;color:#0e4336;"><span id="out-el-min">34</span>m <span id="out-el-sec">18</span>s</div>
+                  <div class="t78-cell" style="justify-content:center;font-weight:800;">8</div>
+                  <div class="t78-cell"><span class="fval" id="out-t8" style="color:#0e4336;">0.2402</span></div>
+                </div>
+              </div>
+
+              <!-- Right: Computed GMT, Watch Error & Longitude Result Box -->
+              <div class="gmt-res-box linkable" data-flink="L4b">
+                <div class="gmt-row src-copy" data-src="copy">
+                  <span class="b6-lbl">Watch GMT (observed) <i class="sg sg-copy">↳</i></span>
+                  <span class="fval" id="out-watch-gmt">22h 32m 54s</span>
+                </div>
+                <div class="gmt-row is-hero src-calc" data-src="calc">
+                  <span class="b6-lbl">Computed Lunar GMT <i class="sg sg-calc">=</i> <span class="ctag ctag-calc guided-only">L4b</span></span>
+                  <span class="gmt-big"><span id="out-comp-gmt-h">22</span>h <span id="out-comp-gmt-m">34</span>m <span id="out-comp-gmt-s">18</span>s</span>
+                </div>
+                <div class="gmt-row src-calc" data-src="calc">
+                  <span class="b6-lbl">Watch Error (Δt) <i class="sg sg-calc">=</i></span>
+                  <span class="gmt-err-big"><span id="out-err-ms">+S 1m 24s</span> <small style="color:var(--ink-muted);">(<span id="out-err-sec">+84 s</span>)</small></span>
+                </div>
+                <div class="gmt-row src-calc" data-src="calc">
+                  <span class="b6-lbl">Lon Shift (Δt ÷ 4) → Adjusted Lon</span>
+                  <span class="fval" style="color:var(--navy);"><span id="out-lon-err">21.0′ W</span> → <strong id="out-adj-lon">128° 48.0′ W</strong></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="f104-warning" id="lunar-warning" style="display:none;"></div>
+        <div class="formula-tether guided-only no-print" id="fband-l4"></div>
+      </section>
+
+      <!-- ═════════════════════ SECTION 5: PAGE 3 AUXILIARY — ADJUSTING OBSERVED ALTITUDES TO A COMMON TIME ═════════════════════ -->
+      <section class="form-band" id="sec-p3" style="border-bottom:none;margin-bottom:0;padding-bottom:0;">
+        <details class="p3-fold" id="p3-fold">
+          <summary>⏱ Optional Stark Form Page 3 — Adjusting Observed Altitudes to a Common Time (Solo Observer · Tables 8 &amp; 7)</summary>
+          <div class="p3-body">
+            <header class="acronym-header guided-only no-print" style="margin-bottom:0.65rem;">
+              <div class="ah-title-row">
+                <span class="ah-step">Section 5 · Page 3 (Robert Eno)</span>
+                <h2>Adjusting Bracketed Altitudes to the Time of the Lunar Distance</h2>
+                <span class="ah-goal">Measure 1st Altitude → Lunar Distance → Last Altitude solo, then interpolate to common time using Stark’s Tables 8 &amp; 7.</span>
+              </div>
+            </header>
+
+            <div class="p3-grid linkable" data-flink="L5a">
+              <!-- Inputs -->
+              <div class="p3-card">
+                <div class="p3-card-head">
+                  Observed Bracketed Sights
+                  <select id="in-p3-body" class="fsel-tiny" style="float:right;">
+                    <option value="moon">Target: Moon Hs</option>
+                    <option value="other">Target: Other Body Hs</option>
+                  </select>
+                </div>
+                <div class="mini-row src-ext" data-src="ext">
+                  <span class="mini-lbl">Time of 1st Altitude <i class="sg sg-ext">◎</i></span>
+                  <div class="dm-inline">
+                    <input type="number" id="in-p3-t1-h" min="0" max="23" class="finp w-deg" />h
+                    <input type="number" id="in-p3-t1-m" min="0" max="59" class="finp w-deg" />m
+                    <input type="number" id="in-p3-t1-s" min="0" max="59" class="finp w-deg" />s
+                  </div>
+                </div>
+                <div class="mini-row src-ext" data-src="ext">
+                  <span class="mini-lbl">Time of Lunar Distance <i class="sg sg-ext">◎</i></span>
+                  <div class="dm-inline">
+                    <input type="number" id="in-p3-tobs-h" min="0" max="23" class="finp w-deg" />h
+                    <input type="number" id="in-p3-tobs-m" min="0" max="59" class="finp w-deg" />m
+                    <input type="number" id="in-p3-tobs-s" min="0" max="59" class="finp w-deg" />s
+                  </div>
+                </div>
+                <div class="mini-row src-ext" data-src="ext">
+                  <span class="mini-lbl">Time of Last Altitude <i class="sg sg-ext">◎</i></span>
+                  <div class="dm-inline">
+                    <input type="number" id="in-p3-t2-h" min="0" max="23" class="finp w-deg" />h
+                    <input type="number" id="in-p3-t2-m" min="0" max="59" class="finp w-deg" />m
+                    <input type="number" id="in-p3-t2-s" min="0" max="59" class="finp w-deg" />s
+                  </div>
+                </div>
+                <div class="mini-row src-ext" data-src="ext">
+                  <span class="mini-lbl">1st Observed Altitude <i class="sg sg-ext">◎</i></span>
+                  <div class="dm-inline">
+                    <input type="number" id="in-p3-h1-d" min="0" max="89" class="finp w-deg" />°
+                    <input type="number" id="in-p3-h1-m" min="0" max="59.9" step="0.1" class="finp w-min" />′
+                  </div>
+                </div>
+                <div class="mini-row src-ext" data-src="ext">
+                  <span class="mini-lbl">Last Observed Altitude <i class="sg sg-ext">◎</i></span>
+                  <div class="dm-inline">
+                    <input type="number" id="in-p3-h2-d" min="0" max="89" class="finp w-deg" />°
+                    <input type="number" id="in-p3-h2-m" min="0" max="59.9" step="0.1" class="finp w-min" />′
+                  </div>
+                </div>
+              </div>
+
+              <!-- Boxes 1–5 Table 8 / Table 7 Calculation -->
+              <div class="p3-card">
+                <div class="p3-card-head">Boxes 1–5 · Stark Table 8 &amp; Table 7 Interpolation <span class="ctag ctag-table guided-only">L5a</span></div>
+                <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">Box 1 · Tbl 8 (Δt 1st→Lunar = <b id="out-p3-dtobs">4m 12s</b>)</span><span class="mini-val" id="out-p3-b1">1.1549</span></div>
+                <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">Box 2 · Tbl 8 (Δt 1st→Last = <b id="out-p3-dtspan">9m 20s</b>)</span><span class="mini-val" id="out-p3-b2">0.8081</span></div>
+                <div class="mini-row src-calc" data-src="calc"><span class="mini-lbl">Box 3 · Subtract Box 2 from Box 1</span><span class="mini-val" id="out-p3-b3">0.3468</span></div>
+                <div class="mini-row src-tbl" data-src="tbl"><span class="mini-lbl">Box 4 · Tbl 7 (ΔH = <b id="out-p3-dh">93.0′</b>)</span><span class="mini-val" id="out-p3-b4">0.4117</span></div>
+                <div class="mini-row src-calc" data-src="calc"><span class="mini-lbl">Box 5 · Add Box 3 and Box 4 (→ inv Tbl 7)</span><span class="mini-val" id="out-p3-b5">0.7585</span></div>
+                <div class="mini-row sum-line src-calc" data-src="calc" style="background:var(--teal-soft);">
+                  <span class="mini-lbl">1st Alt (<span id="out-p3-h1-copy">47° 12.0′</span>) <span id="out-p3-inc">+41.8′</span> ⇒ <strong>Adjusted H<sub>s</sub></strong></span>
+                  <span class="mini-val" style="color:#0e4336;font-size:1rem;" id="out-p3-hadj">47° 53.8′</span>
+                </div>
+                <div style="padding:0.42rem 0.55rem;text-align:right;background:#fbf8ef;">
+                  <button type="button" class="btn-mini" id="btn-apply-p3">↳ Apply Adjusted H<sub>s</sub> to Section 1</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="formula-tether guided-only no-print" id="fband-l5"></div>
+          </div>
+        </details>
+      </section>
+    </article>
+
+    <!-- Precision Comparison Ribbon -->
+    <section class="compare-strip no-print" aria-label="Precision comparison">
+      <div class="cmp-title">Accuracy Check — Stark Paper Tables vs. Exact Spherical Clearing vs. Continuous Ephemeris</div>
+      <div class="cmp-grid" id="cmp-grid"></div>
+    </section>
+
+    <!-- ═══════════════════ INTERACTIVE VISUAL LAB: LUNAR CLOCK + 3D CLEARING SPHERE ═══════════════════ -->
+    <section class="visual-lab no-print" id="sec-visuals">
+      <div class="vlab-card">
+        <header class="vlab-head">
+          <div>
+            <h3>The Lunar Clock (D vs. GMT) &amp; Limb Geometry</h3>
+            <p>Top: Cleared <strong>D</strong> cuts the hourly ephemeris curve to reveal exact <strong>GMT</strong>. Bottom: Near/Far limb contact &amp; Table 6 low-altitude flattening.</p>
+          </div>
+        </header>
+        <div id="clock-svg-host" class="svg-host"></div>
+      </div>
+
+      <div class="vlab-card">
+        <header class="vlab-head">
+          <div>
+            <h3>3D Celestial Sphere — Apparent vs. Cleared Lunar Triangle</h3>
+            <p>Drag to rotate! Parallax lifts the Moon <strong>UP</strong> while refraction pulls the other body <strong>DOWN</strong> along fixed vertical circles (invariant <strong>ΔZ</strong>).</p>
+          </div>
+          <div class="sphere-controls">
+            <label class="chk-small"><input type="checkbox" id="opt-exag-shift" checked /> 10× Shift</label>
+            <button type="button" class="btn-mini" id="btn-sph-auto">Auto-frame</button>
+            <button type="button" class="btn-mini btn-mini-muted" id="btn-sph-reset">Reset</button>
+          </div>
+        </header>
+        <div id="sphere-svg-host" class="svg-host sphere-drag"></div>
+        <div class="sphere-readout" id="sphere-readout"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer no-print">
+    <div>
+      Inspired by Bruce Stark’s <a href="https://www.starpath.com/catalog/books/1875.htm" target="_blank" rel="noopener"><em>Tables for Clearing the Lunar Distance</em></a> (<a href="https://www.starpath.com/catalog/books/StarkTables.htm" target="_blank" rel="noopener">Starpath</a>),
+      <a href="https://www.starpath.com/downloads/Starks_Lunar_Forms.pdf" target="_blank" rel="noopener">Stark’s Lunar Work Forms</a>, and
+      <a href="https://davidburchnavigation.blogspot.com/2014/06/finding-longitude-by-lunar-distance.html" target="_blank" rel="noopener">Steve Miller &amp; David Burch’s Walkthrough</a>.
+      Offline pure JavaScript · For education &amp; study.
+    </div>
+  </footer>
+
+  <!-- Modular classic IIFE scripts (compatible with both file:// and http:// with zero build step!) -->
+  <script defer src="js/mathUtils.js"></script>
+  <script defer src="js/stars.js"></script>
+  <script defer src="js/ephemeris.js"></script>
+  <script defer src="js/corrections.js"></script>
+  <script defer src="js/sightReduction.js"></script>
+  <script defer src="js/lunarEngine.js"></script>
+  <script defer src="js/lunarTableGen.js"></script>
+  <script defer src="js/lunarFormulaDocs.js"></script>
+  <script defer src="js/lunarDiagrams.js"></script>
+  <script defer src="js/lunarPresets.js"></script>
+  <script defer src="js/lunarApp.js"></script>
+</body>
+</html>

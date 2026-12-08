@@ -1,0 +1,623 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * lunar.css — Dedicated layout & visual accents for Stark's Lunar Distance Lab
+ * Layered cleanly on top of styles.css (without modifying styles.css or Form 104).
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Header nav link back to Form 104 */
+.btn-nav-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* Single-column formula band for Section 5 (Page 3) */
+.fband-grid.cols-1 { grid-template-columns: 1fr; }
+
+/* ── SIGHT SETUP BAR (Top of Stark Paper Sheet) ──────────────────────────── */
+.lunar-setup-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(12rem, 1fr));
+  border: 1.8px solid var(--border-ink);
+  margin-bottom: 0.9rem;
+  background: var(--paper);
+}
+@media (max-width: 1180px) {
+  .lunar-setup-grid { grid-template-columns: repeat(2, 1fr); }
+}
+.ls-cell {
+  border-right: 0.9px solid var(--border-ink);
+  border-bottom: 0.9px solid var(--border-ink);
+  padding: 0.34rem 0.55rem 0.36rem 0.68rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+.ls-cell:nth-child(4n) { border-right: none; }
+.ls-cell:nth-last-child(-n+4) { border-bottom: none; }
+.ls-row-inline { display: flex; align-items: center; gap: 0.32rem; flex-wrap: wrap; }
+.ls-mini-lbl { font-size: 0.72rem; font-weight: 700; color: var(--ink-muted); }
+.lunar-setup-grid .fsel-tiny,
+.lunar-setup-grid .fsel-hemi,
+.p3-card .fsel-tiny {
+  width: auto;
+  min-width: 3.2rem;
+  padding: 0.12rem 0.25rem;
+}
+.lunar-setup-grid .finp-date { width: auto; min-width: 7.4rem; }
+.lunar-setup-grid .fsel-body { width: auto; flex: 1 1 8rem; min-width: 7.2rem; }
+
+/* Crisp inline SVG body limb icons in Section 1 header */
+.s1-body-glyph {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin-right: 0.28rem;
+}
+.s1-body-glyph svg { width: 1.35rem; height: 1.35rem; display: block; }
+
+/* ── SECTION 1: STARK PAGE 1 TOP (Sa, Ma, Ma~Sa, Tables 2 & 3, Q, H~H) ──── */
+.s1-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 4.4rem 1fr 1.38fr;
+  gap: 0;
+  border: 1.8px solid var(--border-ink);
+  min-width: 56rem;
+}
+.s1-col-sa, .s1-col-ma {
+  display: flex;
+  flex-direction: column;
+  border-right: 0.9px solid var(--border-ink);
+}
+.s1-col-cross {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-right: 0.9px solid var(--border-ink);
+  background: var(--paper-warm);
+  padding: 0.3rem 0.2rem;
+  text-align: center;
+  gap: 0.45rem;
+}
+.s1-col-t23 {
+  display: flex;
+  flex-direction: column;
+}
+
+.s1-head {
+  background: #ede6d6;
+  border-bottom: 1.4px solid var(--border-ink);
+  padding: 0.32rem 0.55rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 800;
+  font-size: 0.85rem;
+  color: var(--navy);
+}
+
+.st-row {
+  display: grid;
+  grid-template-columns: 6.4rem 1fr;
+  border-bottom: 0.9px solid var(--border-ink);
+  min-height: 2.5rem;
+  align-items: stretch;
+}
+.st-row:last-child { border-bottom: none; }
+.st-lbl {
+  padding: 0.22rem 0.42rem 0.22rem 0.56rem;
+  border-right: 0.9px solid var(--border-ink);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.st-lbl.big { font-size: 0.96rem; font-family: var(--font-serif); color: var(--navy); }
+.st-val {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.28rem;
+  padding: 0.22rem 0.55rem;
+  position: relative;
+}
+.st-row.is-thick-top { border-top: 1.8px solid var(--border-ink); }
+.st-row.is-result { background-color: var(--c-calc-bg); border-top: 1.8px solid var(--border-ink); }
+
+.branch-active {
+  box-shadow: inset 0 0 0 2px var(--teal);
+  background: rgba(24, 94, 77, 0.04);
+}
+.branch-dim {
+  opacity: 0.52;
+}
+.sign-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 50%;
+  font-family: var(--font-mono);
+  font-weight: 900;
+  font-size: 1rem;
+  color: #fff;
+}
+.sign-pill.minus { background: var(--coral); }
+.sign-pill.plus { background: var(--teal); }
+.or-badge {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 0.85rem;
+  color: var(--navy);
+  background: #fffdf8;
+  border: 1px solid #b5a78a;
+  border-radius: 99px;
+  padding: 0.14rem 0.42rem;
+}
+.or-arrow-pill {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--teal);
+  background: var(--teal-soft);
+  border: 1px solid var(--teal);
+  border-radius: 4px;
+  padding: 0.12rem 0.3rem;
+}
+
+/* Table 2 & 3 split-value rows (arcmin corr | comma-shifted Q) */
+.t23-hp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.34rem 0.58rem;
+  border-bottom: 1.4px solid var(--border-ink);
+  flex-wrap: wrap;
+}
+.t23-row {
+  display: grid;
+  grid-template-columns: 7.4rem 1fr 1fr;
+  border-bottom: 0.9px solid var(--border-ink);
+  min-height: 2.55rem;
+  align-items: stretch;
+}
+.t23-row:last-child { border-bottom: none; }
+.t23-hdr {
+  background: #f2ece0;
+  min-height: 1.85rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.t23-hdr > div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0.18rem 0.5rem;
+  border-right: 0.9px solid var(--border-ink);
+}
+.t23-hdr > div:first-child { justify-content: flex-start; }
+.t23-hdr > div:last-child { border-right: none; }
+
+.t23-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  padding: 0.22rem 0.5rem;
+  border-right: 0.9px solid var(--border-ink);
+  position: relative;
+}
+.t23-cell:last-child { border-right: none; }
+.t23-row.t23-sum { border-top: 2px solid var(--border-ink); min-height: 2.85rem; }
+.q-shield {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--navy);
+  color: #fae3a8;
+  font-family: var(--font-serif);
+  font-weight: 800;
+  font-size: 0.88rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: 3px 3px 10px 10px;
+}
+
+/* ── SECTION 2: STARK PAGE 1 BOTTOM (Tables 4–6, Da, Table K, Gaussians, D) ─ */
+.s2-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.28fr 1.12fr;
+  gap: 0.9rem;
+  align-items: start;
+  min-width: 56rem;
+}
+.s2-panel {
+  border: 1.8px solid var(--border-ink);
+  background: var(--paper);
+}
+.s2-panel-head {
+  background: #ede6d6;
+  border-bottom: 1.4px solid var(--border-ink);
+  padding: 0.3rem 0.62rem;
+  font-weight: 800;
+  font-size: 0.82rem;
+  color: var(--navy);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* off (+) / on (-) table */
+.offon-row {
+  display: grid;
+  grid-template-columns: 9.2rem 1fr 1fr;
+  border-bottom: 0.9px solid var(--border-ink);
+  min-height: 2.35rem;
+  align-items: stretch;
+}
+.offon-row:last-child { border-bottom: none; }
+.offon-hdr { background: #f2ece0; min-height: 1.85rem; font-weight: 800; font-size: 0.76rem; color: var(--navy); }
+.offon-lbl {
+  padding: 0.22rem 0.45rem 0.22rem 0.58rem;
+  border-right: 0.9px solid var(--border-ink);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.offon-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  padding: 0.2rem 0.52rem;
+  border-right: 0.9px solid var(--border-ink);
+}
+.offon-cell:last-child { border-right: none; }
+.offon-cell.limb-active {
+  background: var(--c-tbl-bg);
+  box-shadow: inset 0 0 0 1.8px var(--c-tbl-bar);
+  font-weight: 800;
+}
+
+.is-muted-row { opacity: 0.48; }
+.is-hot-t6 {
+  background: var(--coral-soft) !important;
+  box-shadow: inset 4px 0 0 var(--coral) !important;
+}
+.is-hot-t6 .fval { color: var(--coral); font-weight: 900; }
+
+/* Stark Table K vertical dashed bar ("0.30|103") */
+.k-bar {
+  display: inline-block;
+  color: #8b6d3b;
+  font-weight: 400;
+  padding: 0 1px;
+  opacity: 0.78;
+}
+.k-val {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* Gaussian Dual-Column Clearing / Page 2 Block */
+.gauss-box {
+  margin-top: 0.85rem;
+  border: 2px solid var(--border-ink);
+  background: var(--paper);
+}
+.gauss-grid {
+  display: grid;
+  grid-template-columns: 15.2rem 1fr 1fr;
+  align-items: stretch;
+}
+.gauss-left-info {
+  border-right: 1.4px solid var(--border-ink);
+  display: flex;
+  flex-direction: column;
+}
+.gauss-col {
+  border-right: 1.2px dashed var(--border-soft);
+  display: flex;
+  flex-direction: column;
+}
+.gauss-col:last-child { border-right: none; }
+.g-row {
+  min-height: 2.45rem;
+  padding: 0.25rem 0.6rem;
+  border-bottom: 0.9px solid var(--border-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.g-row:last-child { border-bottom: none; }
+.g-tag {
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  margin-right: auto;
+}
+.g-row.is-crossed {
+  background: #f4eee1;
+  color: var(--ink-muted);
+}
+.g-row.is-crossed s {
+  text-decoration: line-through;
+  text-decoration-color: var(--coral);
+  text-decoration-thickness: 2px;
+}
+.g-row.is-final-k {
+  background: var(--teal-soft);
+  box-shadow: inset 4px 0 0 var(--teal);
+  color: #0e4336;
+}
+.g-branch-bar {
+  background: #ede6d6;
+  border-top: 0.9px solid var(--border-ink);
+  padding: 0.22rem 0.6rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--navy);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.d-final-cell {
+  background: #d7efe5;
+  box-shadow: inset 5px 0 0 var(--teal);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.38rem 0.65rem;
+  gap: 0.2rem;
+}
+.d-final-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+.d-final-lbl {
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #0e4336;
+  white-space: nowrap;
+}
+.d-final-num {
+  font-family: var(--font-mono);
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #0e4336;
+  white-space: nowrap;
+}
+
+/* ── SECTION 3: STARK PAGE 2 DUAL HOURLY BLOCKS (D#1 & D#2) ──────────────── */
+.p2-dual-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem;
+  min-width: 56rem;
+}
+@media (max-width: 1240px) {
+  .p2-dual-grid { grid-template-columns: 1fr; min-width: 0; }
+}
+.p2-hr-card {
+  border: 1.8px solid var(--border-ink);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+}
+.p2-hr-head {
+  background: var(--navy);
+  color: #fffaf0;
+  padding: 0.36rem 0.68rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.p2-hr-head .hr-pill {
+  font-family: var(--font-mono);
+  background: #e0b869;
+  color: #0d1d2e;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.p2-top-split {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  border-bottom: 1.2px solid var(--border-ink);
+}
+.p2-gha-col { border-right: 0.9px solid var(--border-ink); }
+.p2-star-col { background: #fbf8ef; }
+.p2-star-col.is-muted-block { opacity: 0.45; }
+.p2-star-col .is-active-360 { background: var(--coral-soft); color: var(--coral); font-weight: 800; }
+
+.p2-mid-split {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  border-bottom: 1.2px solid var(--border-ink);
+}
+.p2-dec-col { border-right: 0.9px solid var(--border-ink); }
+.p2-k-col { display: flex; flex-direction: column; }
+
+.mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.22rem 0.52rem;
+  border-bottom: 0.8px solid rgba(26, 34, 41, 0.28);
+  min-height: 2.15rem;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+}
+.mini-row:last-child { border-bottom: none; }
+.mini-row.sum-line { border-top: 1.4px solid var(--border-ink); font-weight: 700; }
+.mini-lbl { font-weight: 700; color: var(--ink); font-size: 0.76rem; }
+.mini-val { font-family: var(--font-mono); font-weight: 700; display: inline-flex; align-items: center; gap: 0.22rem; }
+.rule-tag { font-size: 0.68rem; background: #ede6d6; border: 1px solid #c5b89e; padding: 0.05rem 0.3rem; border-radius: 3px; color: var(--navy); font-weight: 700; }
+
+/* ── SECTION 4: TABLES 7 & 8 -> GMT, WATCH ERROR & LONGITUDE ─────────────── */
+.s4-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 0.9rem;
+  min-width: 50rem;
+}
+@media (max-width: 1080px) {
+  .s4-grid { grid-template-columns: 1fr; min-width: 0; }
+}
+.t78-table {
+  border: 1.8px solid var(--border-ink);
+  background: var(--paper);
+}
+.t78-row {
+  display: grid;
+  grid-template-columns: 6.4rem 5.4rem 4.6rem 1fr;
+  border-bottom: 0.9px solid var(--border-ink);
+  min-height: 2.6rem;
+  align-items: stretch;
+}
+.t78-row:last-child { border-bottom: none; }
+.t78-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0.25rem 0.52rem;
+  border-right: 0.9px solid var(--border-ink);
+  gap: 0.25rem;
+  position: relative;
+}
+.t78-cell:first-child { justify-content: flex-start; font-weight: 800; font-size: 0.82rem; }
+.t78-cell:last-child { border-right: none; }
+.t78-row.t8-out { border-top: 2px solid var(--border-ink); background: var(--teal-soft); }
+
+.gmt-res-box {
+  border: 2.2px solid var(--border-ink);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+}
+.gmt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.36rem 0.72rem;
+  border-bottom: 0.9px solid var(--border-ink);
+  min-height: 2.5rem;
+  gap: 0.5rem;
+}
+.gmt-row:last-child { border-bottom: none; }
+.gmt-row.is-hero {
+  background: #d7efe5;
+  box-shadow: inset 5px 0 0 var(--teal);
+  font-weight: 800;
+}
+.gmt-big {
+  font-family: var(--font-mono);
+  font-size: 1.22rem;
+  font-weight: 900;
+  color: #0e4336;
+  letter-spacing: 0.02em;
+}
+.gmt-err-big {
+  font-family: var(--font-mono);
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--coral);
+}
+
+/* ── SECTION 5: PAGE 3 AUXILIARY ALTITUDE ADJUSTMENT WORKSHEET ───────────── */
+.p3-fold {
+  margin-top: 0.4rem;
+}
+.p3-fold > summary {
+  cursor: pointer;
+  background: #ede6d6;
+  border: 1.5px solid #b5a78a;
+  border-radius: 5px;
+  padding: 0.55rem 0.9rem;
+  font-family: var(--font-serif);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--navy);
+  user-select: none;
+}
+.p3-fold > summary:hover { background: #e3d9c3; }
+.p3-body { margin-top: 0.75rem; }
+.p3-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 0.9rem;
+  border: 1.8px solid var(--border-ink);
+  padding: 0.75rem;
+  background: var(--paper);
+}
+@media (max-width: 1020px) {
+  .p3-grid { grid-template-columns: 1fr; }
+}
+.p3-card {
+  border: 1.2px solid var(--border-ink);
+  display: flex;
+  flex-direction: column;
+}
+.p3-card-head {
+  background: #f2ece0;
+  border-bottom: 1px solid var(--border-ink);
+  padding: 0.28rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--navy);
+}
+
+/* ── LUNAR SPHERE DIAGRAM ACCENTS ────────────────────────────────────────── */
+.lsph-vert-f { fill: none; stroke: #245370; stroke-width: 1.4; stroke-dasharray: 4,3; opacity: 0.78; }
+.lsph-vert-b { fill: none; stroke: #245370; stroke-width: 0.9; stroke-dasharray: 2,4; opacity: 0.35; }
+.lsph-da-f { fill: none; stroke: #b27b14; stroke-width: 2.3; stroke-dasharray: 5,3; }
+.lsph-da-b { fill: none; stroke: #b27b14; stroke-width: 1.2; stroke-dasharray: 3,4; opacity: 0.45; }
+.lsph-d-f { fill: none; stroke: #185e4d; stroke-width: 3.1; }
+.lsph-d-b { fill: none; stroke: #185e4d; stroke-width: 1.6; stroke-dasharray: 3,3; opacity: 0.5; }
+.lsph-shift-m { fill: none; stroke: #185e4d; stroke-width: 3.2; }
+.lsph-shift-s { fill: none; stroke: #a93829; stroke-width: 3.2; }
+.lsph-lbl-da { fill: #7d5409; }
+.lsph-lbl-d { fill: #0e4336; font-size: 11px; }
+
+/* Compact mode refinements for Lunar Sheet */
+body.is-compact .s1-grid,
+body.is-compact .s2-grid,
+body.is-compact .p2-dual-grid,
+body.is-compact .s4-grid { margin-top: 0.45rem; }
+body.is-compact .p3-fold { display: none; }
+
+/* Print refinements */
+@media print {
+  .p3-fold { display: none !important; }
+  .s1-grid, .s2-grid, .p2-dual-grid, .s4-grid { min-width: 0 !important; }
+}
