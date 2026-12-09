@@ -264,7 +264,7 @@
             <li><strong>Sun:</strong> Elliptical Kepler orbit (<code>e ≈ 0.0167</code>) + Equation of Center <code>C</code>, nutation <code>Δψ</code>, aberration <code>−20.49″/R</code>, rotated by obliquity <code>ε ≈ 23.44°</code>.</li>
             <li><strong>Moon:</strong> 120-term ELP-2000/82 Fourier series in Delaunay angles <code>(D, M, M′, F)</code>; <code>HP = arcsin(R<sub>E</sub>/Δ)</code> ranges <code>53.9′–61.5′</code>.</li>
             <li><strong>Planets (Venus, Mars, Jupiter, Saturn):</strong> Solve <code>M = E − e sin E</code>, subtract Earth + lunar barycenter wobble, iterate light-time <code>τ = Δ/c</code>, add Jupiter/Saturn 5:2 mutual perturbations.</li>
-            <li><strong>Stars (33 Hipparcos J2000 + Polaris):</strong> Proper motion + IAU precession matrix <code>(ζ, z, θ)</code> + nutation + annual aberration.</li>
+            <li><strong>Stars (57 Nautical Almanac Selected Stars + Polaris):</strong> Proper motion + IAU precession matrix <code>(ζ, z, θ)</code> + nutation + annual aberration.</li>
           </ul>
         </details>
       `

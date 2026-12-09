@@ -1,0 +1,986 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * starchart.css — Interactive USNO Navigational Star Chart
+ * Layered cleanly on top of styles.css (same archival maritime palette & typography)
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+.btn-nav-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* ── DATE / TIME & LAYER RIBBON ────────────────────────────────────────────── */
+.sc-ctrl-inner {
+  gap: 0.7rem 1rem;
+}
+
+.sc-datetime-group {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.sc-dt-inputs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.sc-dt-inputs input[type="date"],
+.sc-dt-inputs input[type="time"] {
+  background: #fffdf8;
+  border: 1.4px solid var(--navy-mid);
+  border-radius: 5px;
+  padding: 0.24rem 0.42rem;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.sc-step-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  flex-wrap: wrap;
+}
+
+.sc-mini-btn {
+  background: #fffdf8;
+  border: 1px solid #a99b82;
+  color: var(--navy);
+  padding: 0.24rem 0.48rem;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.sc-mini-btn:hover { background: #ebe1cc; border-color: var(--navy); }
+.sc-btn-accent {
+  background: var(--navy);
+  color: #fffaf0;
+  border-color: var(--navy);
+  font-family: var(--font-sans);
+}
+.sc-btn-accent:hover { background: var(--navy-mid); }
+
+.sc-btn-play.is-playing {
+  background: var(--coral);
+  border-color: var(--coral);
+  color: #fff;
+}
+
+.sc-rate-sel {
+  background: #fffdf8;
+  border: 1px solid #a99b82;
+  border-radius: 4px;
+  padding: 0.22rem 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+/* Optional Observer Bar */
+.sc-observer-bar {
+  background: #e9e0cc;
+  border-top: 1px dashed #b3a487;
+}
+.sc-obs-inner {
+  padding-top: 0.38rem;
+  padding-bottom: 0.38rem;
+}
+.sc-obs-inputs {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+}
+.sc-obs-inputs label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: #fffdf8;
+  border: 1px solid #b3a487;
+  border-radius: 5px;
+  padding: 0.18rem 0.45rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+.sc-obs-inputs input[type="number"] {
+  width: 4.2rem;
+  border: none;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: right;
+  color: var(--navy);
+}
+.sc-obs-inputs select {
+  border: none;
+  background: transparent;
+  font-weight: 700;
+  color: var(--navy);
+  cursor: pointer;
+}
+.sc-obs-readout {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--teal);
+  font-weight: 700;
+}
+
+/* ── MAIN CONTAINER ────────────────────────────────────────────────────────── */
+.sc-main {
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 0.75rem 1.1rem 2.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+/* ── INTERACTIVE CHART TOOLBAR ─────────────────────────────────────────────── */
+.sc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  background: var(--paper);
+  border: 1.5px solid #c3b69b;
+  border-radius: 7px;
+  padding: 0.42rem 0.75rem;
+  box-shadow: 0 2px 6px rgba(16, 36, 55, 0.06);
+}
+
+.sc-zoom-group {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.sc-zoom-btns {
+  display: inline-flex;
+  align-items: center;
+  border: 1.4px solid var(--navy-mid);
+  border-radius: 5px;
+  overflow: hidden;
+  background: #fffdf8;
+}
+
+.sc-tbtn {
+  background: #fffdf8;
+  border: 1px solid #b5a68a;
+  color: var(--navy);
+  padding: 0.25rem 0.62rem;
+  border-radius: 5px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.sc-tbtn:hover { background: #ebe1cc; }
+
+.sc-zoom-btns .sc-tbtn {
+  border: none;
+  border-radius: 0;
+  padding: 0.26rem 0.58rem;
+}
+.sc-zoom-btns .sc-tbtn + .sc-tbtn,
+.sc-zoom-btns .sc-zoom-val + .sc-tbtn,
+.sc-zoom-btns .sc-tbtn + .sc-zoom-val {
+  border-left: 1px solid #c6bba6;
+}
+.sc-zoom-val {
+  min-width: 3.3rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--navy);
+  padding: 0 0.35rem;
+  background: #f5efe1;
+}
+
+.sc-region-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.sc-region-btn {
+  background: #f5efe1;
+  border: 1px solid #c5b89e;
+  color: var(--navy);
+  padding: 0.22rem 0.55rem;
+  border-radius: 99px;
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.sc-region-btn:hover { background: #e6dac2; border-color: var(--navy-mid); }
+.sc-region-btn.active { background: var(--navy); color: #fffaf0; border-color: var(--navy); }
+.sc-region-btn.body-jump { border-color: #c99d49; background: #fbf4df; color: #5b3b06; }
+.sc-region-btn.body-jump:hover { background: #f4e2b3; }
+
+.sc-cursor-hud {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.sc-cursor-coords {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--navy);
+  background: #f2ead8;
+  border: 1px solid #cbc0a8;
+  padding: 0.2rem 0.58rem;
+  border-radius: 5px;
+  min-width: 19rem;
+  text-align: center;
+}
+.sc-hint {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+/* ── AUTHENTIC USNO STAR CHART PLATE ───────────────────────────────────────── */
+.sc-plate {
+  border-radius: 8px;
+  border: 2px solid #222a33;
+  box-shadow: 0 6px 22px rgba(16, 36, 55, 0.14);
+  overflow: hidden;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+/* Theme 1: Authentic USNO Archival Paper Plate */
+.sc-plate.theme-paper {
+  background: #fdfcf8;
+  color: #11161c;
+  --plate-bg: #fdfcf8;
+  --sky-bg: #ffffff;
+  --ink-strong: #111418;
+  --ink-grid: #1e252c;
+  --ink-grid-sub: rgba(30, 37, 44, 0.26);
+  --ink-grid-fine: rgba(30, 37, 44, 0.12);
+  --ink-const: #3a444f;
+  --ink-const-lbl: #252e38;
+  --ink-ecliptic: #27323d;
+  --ink-star-lbl: #101419;
+  --ink-comp-lbl: #2c3640;
+  --ink-halo: #ffffff;
+  --star-hole: #ffffff;
+  --meridian-col: #185e4d;
+  --observer-col: #8a2c5a;
+  --moon-dark: #223042;
+  --moon-lit: #fff5cc;
+  --moon-rim: #121820;
+  --sun-glow: rgba(235, 168, 22, 0.28);
+  --sun-disc: #f3ae1c;
+  --sun-stroke: #8c5104;
+  --sun-core: #fff6cf;
+  --sel-ring: #c0392b;
+}
+
+/* Theme 2: Dark Bridge Night-Vision Sky */
+.sc-plate.theme-night {
+  background: #0a1421;
+  color: #e8eef5;
+  border-color: #314862;
+  --plate-bg: #0a1421;
+  --sky-bg: #07101c;
+  --ink-strong: #dce6f2;
+  --ink-grid: rgba(132, 174, 214, 0.45);
+  --ink-grid-sub: rgba(132, 174, 214, 0.2);
+  --ink-grid-fine: rgba(132, 174, 214, 0.1);
+  --ink-const: rgba(140, 186, 232, 0.52);
+  --ink-const-lbl: rgba(154, 198, 240, 0.65);
+  --ink-ecliptic: rgba(232, 186, 94, 0.62);
+  --ink-star-lbl: #f4f7fb;
+  --ink-comp-lbl: #9cb8d6;
+  --ink-halo: #07101c;
+  --star-hole: #07101c;
+  --meridian-col: #56d6b0;
+  --observer-col: #e57bb0;
+  --moon-dark: #152236;
+  --moon-lit: #fff4c8;
+  --moon-rim: #c4d6ea;
+  --sun-glow: rgba(255, 198, 66, 0.34);
+  --sun-disc: #ffc93c;
+  --sun-stroke: #ff9c1a;
+  --sun-core: #fffbe6;
+  --sel-ring: #ff6b57;
+}
+
+.sc-plate-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.55rem 1.05rem 0.22rem;
+  background: var(--plate-bg);
+}
+
+.sc-plate-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.32rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: center;
+  color: var(--ink-strong);
+}
+
+.sc-plate-meta-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+.sc-stamp {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+.sc-stamp-muted { opacity: 0.72; font-weight: 600; }
+
+.sc-plate-meta-right {
+  text-align: right;
+  font-family: var(--font-serif);
+  font-size: 0.76rem;
+  color: var(--ink-strong);
+  opacity: 0.85;
+}
+
+@media (max-width: 980px) {
+  .sc-plate-header {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .sc-plate-meta-left, .sc-plate-meta-right {
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+.sc-viewport {
+  position: relative;
+  width: 100%;
+  background: var(--plate-bg);
+  user-select: none;
+  touch-action: none;
+}
+
+.sc-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: grab;
+  --sym-scale: 1;
+}
+.sc-svg.is-dragging { cursor: grabbing; }
+
+/* SVG Element Styles */
+.plate-outer-frame { fill: var(--plate-bg); stroke: var(--ink-strong); stroke-width: 1.3; }
+.sky-bg { fill: var(--sky-bg); }
+.sky-inner-frame { fill: none; stroke: var(--ink-strong); stroke-width: 2.1; pointer-events: none; }
+
+.grid-major { stroke: var(--ink-grid); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.grid-equator { stroke: var(--ink-strong); stroke-width: 2.0; vector-effect: non-scaling-stroke; }
+.grid-sub { stroke: var(--ink-grid-sub); stroke-width: 0.85; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.grid-fine { stroke: var(--ink-grid-fine); stroke-width: 0.65; vector-effect: non-scaling-stroke; }
+
+.ruler-tick-major { stroke: var(--ink-strong); stroke-width: 1.3; }
+.ruler-tick-minor { stroke: var(--ink-strong); stroke-width: 0.95; }
+.ruler-label {
+  fill: var(--ink-strong);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+}
+.ruler-label-sub {
+  fill: var(--ink-strong);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  opacity: 0.78;
+}
+
+.axis-title {
+  fill: var(--ink-strong);
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.ra-formula {
+  fill: var(--ink-strong);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+}
+.pub249-note {
+  fill: var(--ink-strong);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  opacity: 0.82;
+}
+.mag-leg-title {
+  fill: var(--ink-strong);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+}
+.mag-leg-lbl {
+  fill: var(--ink-strong);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+}
+
+/* Cardinal / Equinox Labels inside sky */
+.sky-cardinal {
+  fill: var(--ink-strong);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.sky-equinox {
+  fill: var(--ink-strong);
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  font-style: italic;
+}
+
+/* Ecliptic curve */
+.ecliptic-path {
+  fill: none;
+  stroke: var(--ink-ecliptic);
+  stroke-width: 1.25;
+  stroke-dasharray: 8 4;
+  vector-effect: non-scaling-stroke;
+}
+.ecliptic-lbl {
+  fill: var(--ink-ecliptic);
+  font-family: var(--font-serif);
+  font-size: 10.5px;
+  font-style: italic;
+  font-weight: 600;
+}
+
+/* Optional Greenwich Meridian & Observer Horizon */
+.meridian-line {
+  stroke: var(--meridian-col);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+.meridian-lbl {
+  fill: var(--meridian-col);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+}
+.horizon-path {
+  fill: none;
+  stroke: var(--observer-col);
+  stroke-width: 1.8;
+  stroke-dasharray: 7 4;
+  vector-effect: non-scaling-stroke;
+}
+.zenith-mark {
+  fill: none;
+  stroke: var(--observer-col);
+  stroke-width: 1.8;
+}
+.zenith-lbl {
+  fill: var(--observer-col);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* Constellation stick figures & names */
+.const-line {
+  fill: none;
+  stroke: var(--ink-const);
+  stroke-width: 0.95;
+  stroke-dasharray: 4.5 2.5;
+  vector-effect: non-scaling-stroke;
+}
+.const-name {
+  fill: var(--ink-const-lbl);
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  pointer-events: none;
+}
+
+/* Star glyphs */
+.star-fill { fill: var(--ink-strong); }
+.star-hole { fill: var(--star-hole); }
+.star-stroke-x { stroke: var(--ink-strong); stroke-width: 1.15; stroke-linecap: round; }
+
+/* Zoom-adaptive scale wrapper around each star/planet node */
+.sym-keep {
+  transform: scale(var(--sym-scale));
+}
+
+.comp-lbl {
+  fill: var(--ink-comp-lbl);
+  font-family: var(--font-serif);
+  font-size: 10.5px;
+  font-style: italic;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--ink-halo);
+  stroke-width: 2.6px;
+  stroke-linejoin: round;
+}
+
+/* Navigational Stars (57 + Polaris) */
+.nav-star-node { cursor: pointer; }
+.nav-star-hit { fill: transparent; }
+.nav-star-lbl {
+  fill: var(--ink-star-lbl);
+  font-family: var(--font-sans);
+  font-size: 11.4px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--ink-halo);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.nav-star-lbl.is-pub249 {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.hide-pub249 .nav-star-lbl.is-pub249 {
+  text-decoration: none;
+}
+.nav-star-node:hover .nav-star-lbl {
+  fill: var(--sel-ring);
+  font-weight: 800;
+}
+.nav-star-node.is-below-horizon {
+  opacity: 0.42;
+}
+
+/* Solar System Bodies on Chart */
+.ss-body-node { cursor: pointer; }
+.sun-glow { fill: var(--sun-glow); }
+.sun-rays line { stroke: var(--sun-stroke); stroke-width: 1.5; stroke-linecap: round; }
+.sun-disc { fill: var(--sun-disc); stroke: var(--sun-stroke); stroke-width: 1.3; }
+.sun-core { fill: var(--sun-core); }
+
+.chart-moon-dark { fill: var(--moon-dark); }
+.chart-moon-lit { fill: var(--moon-lit); }
+.chart-moon-rim { fill: none; stroke: var(--moon-rim); stroke-width: 1.35; }
+
+.planet-halo { fill: var(--ink-halo); opacity: 0.9; }
+.planet-disc { stroke-width: 1.5; }
+.planet-glyph-txt {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 800;
+  fill: #ffffff;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.saturn-ring {
+  fill: none;
+  stroke-width: 1.8;
+}
+
+.ss-lbl-bg {
+  fill: var(--ink-halo);
+  opacity: 0.88;
+  rx: 3;
+}
+.ss-lbl-txt {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: var(--ink-halo);
+  stroke-width: 3.4px;
+  stroke-linejoin: round;
+}
+
+/* Selection Reticle */
+.sel-reticle {
+  fill: none;
+  stroke: var(--sel-ring);
+  stroke-width: 1.8;
+  stroke-dasharray: 4 3;
+}
+.sel-cross {
+  stroke: var(--sel-ring);
+  stroke-width: 1.25;
+}
+
+/* Floating Hover Tooltip */
+.sc-tooltip {
+  position: absolute;
+  z-index: 40;
+  pointer-events: none;
+  background: rgba(16, 36, 55, 0.95);
+  color: #fffaf0;
+  border: 1.5px solid #d9b061;
+  border-radius: 6px;
+  padding: 0.45rem 0.68rem;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  max-width: 17.5rem;
+}
+.sc-tt-title {
+  font-family: var(--font-serif);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #f4d282;
+  margin-bottom: 0.18rem;
+}
+.sc-tt-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.08rem 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+}
+.sc-tt-k { color: #a9c3db; }
+.sc-tt-v { color: #ffffff; font-weight: 600; }
+
+/* ── LOWER PANELS (Solar System Cards, Inspector, Figure 4 Star Index) ─────── */
+.sc-panel {
+  background: var(--paper);
+  border: 1.5px solid #c3b69b;
+  border-radius: 8px;
+  padding: 0.85rem 1.05rem;
+  box-shadow: 0 3px 10px rgba(16, 36, 55, 0.07);
+}
+
+.sc-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.7rem;
+  border-bottom: 1.5px solid #e2d7c2;
+  padding-bottom: 0.5rem;
+}
+.sc-panel-head h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.12rem;
+  color: var(--navy);
+}
+.sc-badge-sub {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--slate);
+  margin-left: 0.4rem;
+}
+.sc-panel-desc {
+  margin: 0.16rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+.sc-panel-desc a { color: var(--slate); font-weight: 600; }
+
+.sc-aries-pill {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: var(--c-tbl-bg);
+  color: var(--c-tbl-ink);
+  border: 1.5px solid var(--c-tbl-bar);
+  border-radius: 6px;
+  padding: 0.28rem 0.65rem;
+}
+
+/* Solar System 6-Card Grid */
+.sc-ss-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(10.5rem, 1fr));
+  gap: 0.65rem;
+}
+@media (max-width: 1320px) {
+  .sc-ss-grid { grid-template-columns: repeat(3, minmax(11rem, 1fr)); }
+}
+@media (max-width: 720px) {
+  .sc-ss-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+.sc-ss-card {
+  background: #fffdf8;
+  border: 1.5px solid #cdc0a7;
+  border-left: 4px solid var(--navy-mid);
+  border-radius: 6px;
+  padding: 0.58rem 0.68rem;
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  text-align: left;
+  font-family: inherit;
+}
+.sc-ss-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(16, 36, 55, 0.12);
+  border-color: var(--navy);
+}
+.sc-ss-card.is-selected {
+  border-color: var(--coral);
+  box-shadow: 0 0 0 2px rgba(169, 56, 41, 0.22);
+  background: #fff8f5;
+}
+.sc-ss-card-sun { border-left-color: #d48c08; }
+.sc-ss-card-moon { border-left-color: #2c4a6b; }
+.sc-ss-card-venus { border-left-color: #c47b0e; }
+.sc-ss-card-mars { border-left-color: #b53422; }
+.sc-ss-card-jupiter { border-left-color: #24588a; }
+.sc-ss-card-saturn { border-left-color: #7a5118; }
+
+.sc-ss-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.sc-ss-name {
+  font-family: var(--font-serif);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+.sc-ss-glyph {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.sc-ss-sub {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--slate);
+}
+.sc-ss-coords {
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
+  color: var(--ink);
+  line-height: 1.38;
+}
+.sc-ss-coords span { color: var(--ink-muted); font-weight: 600; }
+
+/* Standalone Moon Phase SVG styling */
+.moon-phase-svg .mp-dark { fill: #233245; }
+.moon-phase-svg .mp-lit { fill: #fff3c4; }
+.moon-phase-svg .mp-rim { fill: none; stroke: #102437; stroke-width: 1.5; }
+
+/* Lower 2-Column Layout: Inspector + Figure 4 Index */
+.sc-lower-grid {
+  display: grid;
+  grid-template-columns: minmax(19rem, 25rem) 1fr;
+  gap: 0.85rem;
+  align-items: start;
+}
+@media (max-width: 1120px) {
+  .sc-lower-grid { grid-template-columns: 1fr; }
+}
+
+.sc-inspector-panel {
+  position: sticky;
+  top: 0.75rem;
+}
+@media (max-width: 1120px) {
+  .sc-inspector-panel { position: static; }
+}
+
+.sc-insp-header {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.65rem;
+}
+.sc-insp-icon {
+  flex-shrink: 0;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  background: #f3ecdc;
+  border: 1.5px solid #c5b699;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+.sc-insp-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.18rem;
+  color: var(--navy);
+}
+.sc-insp-sub {
+  margin: 0.1rem 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.sc-insp-pills {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.65rem;
+}
+.sc-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.16rem 0.48rem;
+  border-radius: 4px;
+  border: 1px solid transparent;
+}
+.sc-pill-pub { background: var(--c-tbl-bg); color: var(--c-tbl-ink); border-color: var(--c-tbl-bar); }
+.sc-pill-sky { background: var(--c-calc-bg); color: var(--c-calc-ink); border-color: var(--c-calc-bar); }
+.sc-pill-vis { background: var(--c-ext-bg); color: var(--c-ext-ink); border-color: var(--c-ext-bar); }
+.sc-pill-low { background: var(--coral-soft); color: var(--coral); border-color: var(--coral); }
+
+.sc-insp-dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.28rem 0.75rem;
+  margin: 0;
+  font-size: 0.82rem;
+}
+.sc-insp-dl dt {
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+.sc-insp-dl dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--navy);
+  text-align: right;
+}
+.sc-insp-note {
+  margin: 0.7rem 0 0;
+  padding: 0.5rem 0.62rem;
+  background: var(--paper-warm);
+  border-left: 3px solid var(--brass);
+  border-radius: 4px;
+  font-size: 0.78rem;
+  color: var(--ink);
+  line-height: 1.44;
+}
+
+/* Figure 4 Index Table */
+.sc-index-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.sc-search {
+  background: #fffdf8;
+  border: 1.4px solid var(--navy-mid);
+  border-radius: 5px;
+  padding: 0.28rem 0.55rem;
+  font-size: 0.82rem;
+  min-width: 13.5rem;
+  color: var(--ink);
+}
+.sc-sel {
+  background: #fffdf8;
+  border: 1.4px solid #b3a488;
+  border-radius: 5px;
+  padding: 0.28rem 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.sc-table-wrap {
+  max-height: 31rem;
+  overflow: auto;
+  border: 1.5px solid var(--border-ink);
+  border-radius: 5px;
+  background: #fffdf9;
+}
+
+.sc-star-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+.sc-star-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #ede6d6;
+  color: var(--navy);
+  font-weight: 800;
+  text-align: left;
+  padding: 0.42rem 0.55rem;
+  border-bottom: 1.5px solid var(--border-ink);
+  white-space: nowrap;
+}
+.sc-star-table th.num-col,
+.sc-star-table td.num-col {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.sc-star-table tbody td {
+  padding: 0.34rem 0.55rem;
+  border-bottom: 1px solid #e4dac7;
+  white-space: nowrap;
+}
+.sc-star-table tbody tr {
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.sc-star-table tbody tr:nth-child(5n) td {
+  border-bottom: 1.5px solid #c3b59b; /* Classic Nautical Almanac 5-row visual grouping! */
+}
+.sc-star-table tbody tr:hover {
+  background: #f5ebd5;
+}
+.sc-star-table tbody tr.is-selected {
+  background: #fae4e0;
+  font-weight: 700;
+}
+.sc-star-name-pub {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 700;
+}
+.sc-footnote {
+  margin: 0.55rem 0 0;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+/* ── PRINT STYLESHEET ──────────────────────────────────────────────────────── */
+@media print {
+  body { background: #ffffff; }
+  .no-print { display: none !important; }
+  .sc-main { max-width: none; padding: 0; }
+  .sc-plate { border: none; box-shadow: none; }
+  .sc-panel { break-inside: avoid; box-shadow: none; }
+  .sc-table-wrap { max-height: none; overflow: visible; }
+}

@@ -1,0 +1,1539 @@
+/**
+ * starChartApp.js — Interactive controller for the USNO Navigational Star Chart.
+ *
+ * Features:
+ *  - Faithful USNO rectangular chart plate (SHA 0°–360° E→W, Dec 90°N–90°S)
+ *  - Smooth wheel/pinch/button zoom (1×–12×) anchored on cursor + click-drag pan
+ *  - Dynamic viewport-synchronized SHA & Dec edge rulers & zoom-adaptive grid
+ *  - Live Sun, Moon (with exact Meeus Ch. 48 phase & bright-limb orientation),
+ *    and 4 navigational planets (Venus, Mars, Jupiter, Saturn) via CelNav.Ephemeris
+ *  - All 57 Nautical Almanac Selected Stars + Polaris (with Pub. 249 underlines)
+ *    and 50 dashed USNO constellation stick figures
+ *  - Optional Greenwich GHA=0° meridian & Observer Horizon / Zenith / Hc & Zn overlay
+ *  - Searchable, sortable Figure 4 Selected Stars Index & Body Inspector
+ */
+(function () {
+  'use strict';
+
+  const {
+    MathUtil: M,
+    StarChartData: Data,
+    StarChartEngine: Engine
+  } = window.CelNav;
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const $ = (id) => document.getElementById(id);
+
+  // Chart world & frame geometry (SVG viewBox = 0 0 1560 956)
+  const ML = 64;
+  const MT = 40;
+  const WORLD_W = 1440; // 360° SHA * 4.0 px/deg
+  const WORLD_H = 828;  // 180° Dec * 4.6 px/deg
+  const PX_PER_SHA = WORLD_W / 360;
+  const PX_PER_DEC = WORLD_H / 180;
+  const MIN_ZOOM = 1.0;
+  const MAX_ZOOM = 12.0;
+
+  const shaToX = (sha) => M.wrap360(sha) * PX_PER_SHA;
+  const shaToXExact = (sha) => sha * PX_PER_SHA; // preserves exact 360° right edge without wrapping to 0°
+  const decToY = (dec) => (90 - dec) * PX_PER_DEC;
+  const xToSha = (x) => x / PX_PER_SHA;
+  const yToDec = (y) => 90 - y / PX_PER_DEC;
+
+  // Astronomical Epoch Presets
+  const EPOCH_PRESETS = [
+    { id: 'now',       label: 'Now (Live UTC)',                 now: true },
+    { id: 'solstice',  label: 'Summer Solstice 2026 (44% Wax)', date: '2026-06-21', time: '08:24:00', select: 'moon' },
+    { id: 'ven-jup',   label: 'Venus–Jupiter Pair (Jun 2026)',  date: '2026-06-09', time: '21:00:00', select: 'venus' },
+    { id: 'full-moon', label: 'Full Moon · Pleiades (Nov 2026)',date: '2026-11-24', time: '15:00:00', select: 'moon' },
+    { id: 'equinox',   label: 'Vernal Equinox 2026',            date: '2026-03-20', time: '14:46:00', select: 'sun' },
+    { id: 'almanac16', label: '2016 Almanac (Fig. 4 Ref)',      date: '2016-07-01', time: '00:00:00', select: 'star:Sirius' }
+  ];
+
+  // Application State
+  const state = {
+    presetId: 'now',
+    utcDate: '',    // YYYY-MM-DD
+    utcTime: '',    // HH:MM:SS
+    showSolarSys: true,
+    showConstellations: true,
+    showEcliptic: true,
+    showPub249: true,
+    showMeridian: false,
+    showObserver: false,
+    obsLatDeg: 34.2,
+    obsLatHemi: 'N',
+    obsLonDeg: 128.8,
+    obsLonHemi: 'W',
+    theme: 'paper', // 'paper' | 'night'
+    selectedId: 'moon',
+    searchQuery: '',
+    starFilter: 'all',
+    starSort: 'no',
+    isPlaying: false,
+    playStepMin: 1440,
+    playTimer: null,
+    // Viewport camera in world coordinates
+    cam: { zoom: 1.0, cx: WORLD_W / 2, cy: WORLD_H / 2 },
+    activeRegion: 'full',
+    fontScale: 100
+  };
+
+  let snapshot = null;
+  let lastGridBucket = -1;
+  let animRafId = null;
+
+  // Pointer tracking for smooth drag pan & pinch zoom
+  const activePointers = new Map();
+  let dragMoved = false;
+  let dragStartScreen = null;
+  let dragStartCam = null;
+  let pinchStartDist = 0;
+  let pinchStartZoom = 1;
+  let pinchAnchorWorld = null;
+
+  // ── SVG Helpers ────────────────────────────────────────────────────────────
+  function svgEl(tag, attrs = {}, text = null) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v !== null && v !== undefined) el.setAttribute(k, String(v));
+    }
+    if (text !== null) el.textContent = text;
+    return el;
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function fmtRA(raDeg) {
+    const totalSec = Math.round((M.wrap360(raDeg) / 15) * 3600) % 86400;
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    return `${M.pad2(h)}ʰ ${M.pad2(m)}ᵐ ${M.pad2(s)}ˢ`;
+  }
+
+  function fmtRAShort(raDeg) {
+    const totalMin = Math.round((M.wrap360(raDeg) / 15) * 60) % 1440;
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    return `${M.pad2(h)}ʰ ${M.pad2(m)}ᵐ`;
+  }
+
+  function parseUTCInputs() {
+    const [y, mo, d] = (state.utcDate || '2026-06-21').split('-').map(Number);
+    const parts = (state.utcTime || '00:00:00').split(':').map(Number);
+    return {
+      year: y || 2026,
+      month: mo || 6,
+      day: d || 21,
+      h: parts[0] || 0,
+      m: parts[1] || 0,
+      s: parts[2] || 0
+    };
+  }
+
+  function setUTCFromDateObj(dt) {
+    state.utcDate = `${dt.getUTCFullYear()}-${M.pad2(dt.getUTCMonth() + 1)}-${M.pad2(dt.getUTCDate())}`;
+    state.utcTime = `${M.pad2(dt.getUTCHours())}:${M.pad2(dt.getUTCMinutes())}:${M.pad2(dt.getUTCSeconds())}`;
+    $('in-date').value = state.utcDate;
+    $('in-time').value = state.utcTime;
+  }
+
+  function stepUTCMinutes(deltaMin) {
+    const u = parseUTCInputs();
+    const ms = Date.UTC(u.year, u.month - 1, u.day, u.h, u.m, u.s) + deltaMin * 60000;
+    state.presetId = null;
+    updatePresetHighlight();
+    setUTCFromDateObj(new Date(ms));
+    recomputeAndRender();
+  }
+
+  // ── Font Scaling (shared localStorage key `celnav_font_scale`) ─────────────
+  function applyFontScale() {
+    const base = Math.max(17, Math.min(22, window.innerWidth * 0.0108));
+    document.documentElement.style.setProperty('--base-px', (base * state.fontScale / 100).toFixed(2) + 'px');
+    $('btn-font-reset').textContent = `${state.fontScale}%`;
+  }
+
+  function initFontScale() {
+    try {
+      const saved = parseInt(localStorage.getItem('celnav_font_scale'), 10);
+      if (saved >= 75 && saved <= 160) state.fontScale = saved;
+    } catch (_) { /* ignore storage restrictions */ }
+    applyFontScale();
+    window.addEventListener('resize', applyFontScale);
+
+    $('btn-font-dec').addEventListener('click', () => {
+      state.fontScale = Math.max(75, state.fontScale - 10);
+      try { localStorage.setItem('celnav_font_scale', String(state.fontScale)); } catch (_) {}
+      applyFontScale();
+    });
+    $('btn-font-reset').addEventListener('click', () => {
+      state.fontScale = 100;
+      try { localStorage.setItem('celnav_font_scale', '100'); } catch (_) {}
+      applyFontScale();
+    });
+    $('btn-font-inc').addEventListener('click', () => {
+      state.fontScale = Math.min(160, state.fontScale + 10);
+      try { localStorage.setItem('celnav_font_scale', String(state.fontScale)); } catch (_) {}
+      applyFontScale();
+    });
+  }
+
+  // ── Camera & Projection Helpers ────────────────────────────────────────────
+  function clampCamera(cam) {
+    cam.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cam.zoom));
+    const halfW = WORLD_W / (2 * cam.zoom);
+    const halfH = WORLD_H / (2 * cam.zoom);
+    cam.cx = Math.max(halfW, Math.min(WORLD_W - halfW, cam.cx));
+    cam.cy = Math.max(halfH, Math.min(WORLD_H - halfH, cam.cy));
+    return cam;
+  }
+
+  function clientToSvg(clientX, clientY) {
+    const svg = $('star-chart-svg');
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return { x: ML + WORLD_W / 2, y: MT + WORLD_H / 2 };
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    const p = pt.matrixTransform(ctm.inverse());
+    return { x: p.x, y: p.y };
+  }
+
+  function screenToWorld(sx, sy) {
+    const { zoom, cx, cy } = state.cam;
+    return {
+      x: cx + (sx - ML - WORLD_W / 2) / zoom,
+      y: cy + (sy - MT - WORLD_H / 2) / zoom
+    };
+  }
+
+  function worldToScreen(wx, wy) {
+    const { zoom, cx, cy } = state.cam;
+    return {
+      x: ML + WORLD_W / 2 + (wx - cx) * zoom,
+      y: MT + WORLD_H / 2 + (wy - cy) * zoom
+    };
+  }
+
+  function applyCameraTransform() {
+    clampCamera(state.cam);
+    const { zoom, cx, cy } = state.cam;
+    const tx = ML + WORLD_W / 2 - cx * zoom;
+    const ty = MT + WORLD_H / 2 - cy * zoom;
+
+    const world = $('sky-world');
+    world.setAttribute('transform', `translate(${tx.toFixed(2)},${ty.toFixed(2)}) scale(${zoom.toFixed(4)})`);
+
+    // Gentle zoom-adaptive symbol scaling: readable up close without giant bloating
+    const symScale = Math.pow(zoom, -0.68);
+    $('star-chart-svg').style.setProperty('--sym-scale', symScale.toFixed(4));
+
+    $('zoom-readout').textContent = `${zoom.toFixed(1)}×`;
+
+    // Redraw fine grid only when zoom crosses a detail bucket
+    const bucket = zoom < 1.8 ? 0 : zoom < 4.2 ? 1 : 2;
+    if (bucket !== lastGridBucket) {
+      lastGridBucket = bucket;
+      renderGridLayer(bucket);
+    }
+
+    renderRulersLayer();
+  }
+
+  function animateCameraTo(targetSha, targetDec, targetZoom, durationMs = 340) {
+    if (animRafId) cancelAnimationFrame(animRafId);
+    const startCam = { ...state.cam };
+    const endCam = clampCamera({
+      zoom: targetZoom,
+      cx: shaToX(targetSha),
+      cy: decToY(targetDec)
+    });
+    const t0 = performance.now();
+    function step(now) {
+      const p = Math.min(1, (now - t0) / durationMs);
+      const ease = 1 - Math.pow(1 - p, 3);
+      state.cam.zoom = startCam.zoom + (endCam.zoom - startCam.zoom) * ease;
+      state.cam.cx = startCam.cx + (endCam.cx - startCam.cx) * ease;
+      state.cam.cy = startCam.cy + (endCam.cy - startCam.cy) * ease;
+      applyCameraTransform();
+      if (p < 1) {
+        animRafId = requestAnimationFrame(step);
+      } else {
+        animRafId = null;
+      }
+    }
+    animRafId = requestAnimationFrame(step);
+  }
+
+  function zoomAroundPoint(factor, sx, sy) {
+    if (animRafId) { cancelAnimationFrame(animRafId); animRafId = null; }
+    const clampedSx = Math.max(ML, Math.min(ML + WORLD_W, sx));
+    const clampedSy = Math.max(MT, Math.min(MT + WORLD_H, sy));
+    const anchorW = screenToWorld(clampedSx, clampedSy);
+    const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, state.cam.zoom * factor));
+    state.cam.zoom = newZoom;
+    state.cam.cx = anchorW.x - (clampedSx - ML - WORLD_W / 2) / newZoom;
+    state.cam.cy = anchorW.y - (clampedSy - MT - WORLD_H / 2) / newZoom;
+    state.activeRegion = newZoom <= 1.01 ? 'full' : null;
+    updateRegionHighlight();
+    applyCameraTransform();
+  }
+
+  // ── SVG Chart Layer Renderers ──────────────────────────────────────────────
+  function renderGridLayer(bucket) {
+    const g = $('layer-grid');
+    g.innerHTML = '';
+
+    // Fine 5° grid (visible at >= 4.2x)
+    if (bucket >= 2) {
+      for (let sha = 5; sha < 360; sha += 5) {
+        if (sha % 10 === 0) continue;
+        const x = shaToX(sha);
+        g.appendChild(svgEl('line', { x1: x, y1: 0, x2: x, y2: WORLD_H, class: 'grid-fine' }));
+      }
+      for (let dec = -85; dec <= 85; dec += 5) {
+        if (dec % 10 === 0) continue;
+        const y = decToY(dec);
+        g.appendChild(svgEl('line', { x1: 0, y1: y, x2: WORLD_W, y2: y, class: 'grid-fine' }));
+      }
+    }
+
+    // Sub 10° grid (visible at >= 1.8x)
+    if (bucket >= 1) {
+      for (let sha = 10; sha < 360; sha += 10) {
+        if (sha % 30 === 0) continue;
+        const x = shaToX(sha);
+        g.appendChild(svgEl('line', { x1: x, y1: 0, x2: x, y2: WORLD_H, class: 'grid-sub' }));
+      }
+      for (let dec = -80; dec <= 80; dec += 10) {
+        if (dec % 30 === 0) continue;
+        const y = decToY(dec);
+        g.appendChild(svgEl('line', { x1: 0, y1: y, x2: WORLD_W, y2: y, class: 'grid-sub' }));
+      }
+    }
+
+    // Authentic USNO Major 30° grid lines
+    for (let sha = 30; sha < 360; sha += 30) {
+      const x = shaToX(sha);
+      g.appendChild(svgEl('line', { x1: x, y1: 0, x2: x, y2: WORLD_H, class: 'grid-major' }));
+    }
+    for (let dec = -60; dec <= 60; dec += 30) {
+      const y = decToY(dec);
+      g.appendChild(svgEl('line', {
+        x1: 0, y1: y, x2: WORLD_W, y2: y,
+        class: dec === 0 ? 'grid-equator' : 'grid-major'
+      }));
+    }
+
+    // Authentic USNO Cardinal & Equinox interior labels (placed inside sky world with zoom-adaptive wrapper)
+    const addWorldLabel = (wx, wy, txt, cls, anchor = 'middle') => {
+      const wrap = svgEl('g', { transform: `translate(${wx.toFixed(1)},${wy.toFixed(1)})` });
+      const inner = svgEl('g', { class: 'sym-keep' });
+      inner.appendChild(svgEl('text', { x: 0, y: 0, 'text-anchor': anchor, class: cls }, txt));
+      wrap.appendChild(inner);
+      g.appendChild(wrap);
+    };
+
+    addWorldLabel(shaToX(180), decToY(87.2), 'NORTH', 'sky-cardinal', 'middle');
+    addWorldLabel(shaToX(180), decToY(-88.2), 'SOUTH', 'sky-cardinal', 'middle');
+    addWorldLabel(shaToX(1.6), decToY(4.2), 'EAST', 'sky-cardinal', 'start');
+    addWorldLabel(shaToX(1.6), decToY(1.2), 'Vernal Equinox', 'sky-equinox', 'start');
+    addWorldLabel(shaToX(181.5), decToY(-2.4), 'Autumnal Equinox', 'sky-equinox', 'start');
+    addWorldLabel(shaToX(358.4), decToY(4.2), 'WEST', 'sky-cardinal', 'end');
+    addWorldLabel(shaToX(358.4), decToY(-2.4), 'Vernal Equinox', 'sky-equinox', 'end');
+  }
+
+  function renderRulersLayer() {
+    const g = $('layer-rulers');
+    g.innerHTML = '';
+
+    const { zoom } = state.cam;
+    const shaStepMajor = zoom < 1.8 ? 30 : zoom < 4.2 ? 10 : zoom < 8 ? 5 : 2;
+    const shaStepMinor = zoom < 1.8 ? 10 : zoom < 4.2 ? 5 : 1;
+    const decStepMajor = zoom < 1.8 ? 30 : zoom < 4.2 ? 10 : zoom < 8 ? 5 : 2;
+    const decStepMinor = zoom < 1.8 ? 10 : zoom < 4.2 ? 5 : 1;
+
+    const visShaMin = Math.max(0, xToSha(screenToWorld(ML, MT).x));
+    const visShaMax = Math.min(360, xToSha(screenToWorld(ML + WORLD_W, MT).x));
+    const visDecMax = Math.min(90, yToDec(screenToWorld(ML, MT).y));
+    const visDecMin = Math.max(-90, yToDec(screenToWorld(ML, MT + WORLD_H).y));
+
+    // Top & bottom SHA ticks and labels (use shaToXExact so 360° stays on the right edge!)
+    const sStart = Math.ceil(visShaMin / shaStepMinor) * shaStepMinor;
+    for (let sha = sStart; sha <= visShaMax + 1e-6; sha += shaStepMinor) {
+      const sVal = Math.round(sha);
+      const sx = worldToScreen(shaToXExact(sVal), 0).x;
+      if (sx < ML - 1 || sx > ML + WORLD_W + 1) continue;
+      const isMajor = sVal % shaStepMajor === 0;
+      const tickLen = isMajor ? 8 : 5;
+      const tickCls = isMajor ? 'ruler-tick-major' : 'ruler-tick-minor';
+
+      // Top inner tick & Bottom inner tick (just like USNO navstarchart.pdf!)
+      g.appendChild(svgEl('line', { x1: sx, y1: MT, x2: sx, y2: MT + tickLen, class: tickCls }));
+      g.appendChild(svgEl('line', { x1: sx, y1: MT + WORLD_H, x2: sx, y2: MT + WORLD_H - tickLen, class: tickCls }));
+
+      if (isMajor) {
+        const isPrimary30 = sVal % 30 === 0;
+        const lblCls = isPrimary30 ? 'ruler-label' : 'ruler-label-sub';
+        const txt = `${sVal}°`;
+        g.appendChild(svgEl('text', { x: sx, y: MT - 10, 'text-anchor': 'middle', class: lblCls }, txt));
+        g.appendChild(svgEl('text', { x: sx, y: MT + WORLD_H + 22, 'text-anchor': 'middle', class: lblCls }, txt));
+      }
+    }
+
+    // Left & right Declination ticks and labels
+    const dStart = Math.ceil(visDecMin / decStepMinor) * decStepMinor;
+    for (let dec = dStart; dec <= visDecMax + 1e-6; dec += decStepMinor) {
+      const dVal = Math.round(dec);
+      const sy = worldToScreen(0, decToY(dVal)).y;
+      if (sy < MT - 1 || sy > MT + WORLD_H + 1) continue;
+      const isMajor = Math.abs(dVal) % decStepMajor === 0;
+      const tickLen = isMajor ? 8 : 5;
+      const tickCls = isMajor ? 'ruler-tick-major' : 'ruler-tick-minor';
+
+      g.appendChild(svgEl('line', { x1: ML, y1: sy, x2: ML + tickLen, y2: sy, class: tickCls }));
+      g.appendChild(svgEl('line', { x1: ML + WORLD_W, y1: sy, x2: ML + WORLD_W - tickLen, y2: sy, class: tickCls }));
+
+      if (isMajor) {
+        const isPrimary30 = Math.abs(dVal) % 30 === 0;
+        const lblCls = isPrimary30 ? 'ruler-label' : 'ruler-label-sub';
+        // USNO chart labels declination magnitude (90°, 60°, 30°, 0°, 30°, 60°, 90°); when zoomed, include N/S suffix for instant orientation!
+        const txt = zoom > 1.4 && dVal !== 0
+          ? `${Math.abs(dVal)}°${dVal > 0 ? 'N' : 'S'}`
+          : `${Math.abs(dVal)}°`;
+        g.appendChild(svgEl('text', { x: ML - 8, y: sy + 5, 'text-anchor': 'end', class: lblCls }, txt));
+        g.appendChild(svgEl('text', { x: ML + WORLD_W + 8, y: sy + 5, 'text-anchor': 'start', class: lblCls }, txt));
+      }
+    }
+  }
+
+  /** Draw a line segment in world coordinates, cleanly splitting across the 0°/360° SHA wrap boundary. */
+  function appendWrappedSegment(parent, x1, y1, x2, y2, cls) {
+    const dx = x2 - x1;
+    if (Math.abs(dx) <= WORLD_W / 2) {
+      parent.appendChild(svgEl('line', { x1: x1.toFixed(2), y1: y1.toFixed(2), x2: x2.toFixed(2), y2: y2.toFixed(2), class: cls }));
+      return;
+    }
+    // Crosses 0° / 360° border: interpolate y at the wrap boundary
+    if (x1 > x2) {
+      // x1 near 1440 (360°), x2 near 0 (0°)
+      const span = (WORLD_W - x1) + x2;
+      const t = (WORLD_W - x1) / Math.max(1e-6, span);
+      const yCross = y1 + t * (y2 - y1);
+      parent.appendChild(svgEl('line', { x1: x1.toFixed(2), y1: y1.toFixed(2), x2: WORLD_W, y2: yCross.toFixed(2), class: cls }));
+      parent.appendChild(svgEl('line', { x1: 0, y1: yCross.toFixed(2), x2: x2.toFixed(2), y2: y2.toFixed(2), class: cls }));
+    } else {
+      // x1 near 0 (0°), x2 near 1440 (360°)
+      const span = x1 + (WORLD_W - x2);
+      const t = x1 / Math.max(1e-6, span);
+      const yCross = y1 + t * (y2 - y1);
+      parent.appendChild(svgEl('line', { x1: x1.toFixed(2), y1: y1.toFixed(2), x2: 0, y2: yCross.toFixed(2), class: cls }));
+      parent.appendChild(svgEl('line', { x1: WORLD_W, y1: yCross.toFixed(2), x2: x2.toFixed(2), y2: y2.toFixed(2), class: cls }));
+    }
+  }
+
+  function renderEclipticLayer() {
+    const g = $('layer-ecliptic');
+    g.innerHTML = '';
+    if (!state.showEcliptic || !snapshot) return;
+
+    const pts = snapshot.ecliptic.map((p) => `${shaToXExact(p.sha).toFixed(2)},${decToY(p.dec).toFixed(2)}`).join(' ');
+    g.appendChild(svgEl('polyline', { points: pts, class: 'ecliptic-path' }));
+
+    // Subtle Ecliptic label placed in the open gap below Aquarius (~SHA 18°)
+    const wx = shaToXExact(18);
+    const wy = decToY(M.atan2D(-M.tanD(snapshot.obliquityDeg) * M.sinD(18), 1)) + 13;
+    const wrap = svgEl('g', { transform: `translate(${wx.toFixed(1)},${wy.toFixed(1)})` });
+    const inner = svgEl('g', { class: 'sym-keep' });
+    inner.appendChild(svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', class: 'ecliptic-lbl' }, 'Ecliptic'));
+    wrap.appendChild(inner);
+    g.appendChild(wrap);
+  }
+
+  function renderMeridianLayer() {
+    const g = $('layer-meridian');
+    g.innerHTML = '';
+    if (!state.showMeridian || !snapshot) return;
+
+    const x = shaToX(snapshot.greenwichMeridianSha);
+    g.appendChild(svgEl('line', { x1: x.toFixed(2), y1: 0, x2: x.toFixed(2), y2: WORLD_H, class: 'meridian-line' }));
+
+    const wrap = svgEl('g', { transform: `translate(${x.toFixed(1)},${decToY(82).toFixed(1)})` });
+    const inner = svgEl('g', { class: 'sym-keep' });
+    inner.appendChild(svgEl('text', { x: 6, y: 0, 'text-anchor': 'start', class: 'meridian-lbl' }, `GHA 0° (SHA ${snapshot.greenwichMeridianSha.toFixed(1)}°)`));
+    wrap.appendChild(inner);
+    g.appendChild(wrap);
+  }
+
+  function renderObserverLayer() {
+    const g = $('layer-observer');
+    g.innerHTML = '';
+    if (!state.showObserver || !snapshot || !snapshot.observer) return;
+
+    const obs = snapshot.observer;
+    // Draw horizon curve (Hc = 0°) using shaToXExact so sha=360° terminates cleanly on the right edge
+    if (obs.horizon.length > 1) {
+      const pts = obs.horizon.map((p) => `${shaToXExact(p.sha).toFixed(2)},${decToY(p.dec).toFixed(2)}`).join(' ');
+      g.appendChild(svgEl('polyline', { points: pts, class: 'horizon-path' }));
+    }
+
+    // Local observer meridian line (passing through Zenith)
+    const zx = shaToX(obs.zenithSha);
+    const zy = decToY(obs.zenithDec);
+    g.appendChild(svgEl('line', {
+      x1: zx.toFixed(2), y1: 0, x2: zx.toFixed(2), y2: WORLD_H,
+      class: 'horizon-path', opacity: '0.45'
+    }));
+
+    // Zenith marker Z
+    const zWrap = svgEl('g', { transform: `translate(${zx.toFixed(2)},${zy.toFixed(2)})` });
+    const zIn = svgEl('g', { class: 'sym-keep' });
+    zIn.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 7, class: 'zenith-mark' }));
+    zIn.appendChild(svgEl('line', { x1: -10, y1: 0, x2: 10, y2: 0, class: 'zenith-mark' }));
+    zIn.appendChild(svgEl('line', { x1: 0, y1: -10, x2: 0, y2: 10, class: 'zenith-mark' }));
+    zIn.appendChild(svgEl('text', { x: 11, y: -6, class: 'zenith-lbl' }, 'ZENITH (Z)'));
+    zWrap.appendChild(zIn);
+    g.appendChild(zWrap);
+  }
+
+  function renderConstellationsLayer() {
+    const gLines = $('layer-constellations');
+    const gComps = $('layer-companions');
+    gLines.innerHTML = '';
+    gComps.innerHTML = '';
+    if (!state.showConstellations || !snapshot) return;
+
+    // 1. Dashed stick-figure lines & printed uppercase constellation names
+    for (const c of Data.CONSTELLATIONS) {
+      for (const poly of c.lines) {
+        for (let i = 0; i < poly.length - 1; i++) {
+          const a = snapshot.nodes[poly[i]];
+          const b = snapshot.nodes[poly[i + 1]];
+          if (!a || !b) continue;
+          appendWrappedSegment(gLines, shaToX(a.sha), decToY(a.dec), shaToX(b.sha), decToY(b.dec), 'const-line');
+        }
+      }
+      if (c.labelPos) {
+        const lx = shaToX(c.labelPos[0]);
+        const ly = decToY(c.labelPos[1]);
+        const wrap = svgEl('g', { transform: `translate(${lx.toFixed(1)},${ly.toFixed(1)})` });
+        const inner = svgEl('g', { class: 'sym-keep' });
+        inner.appendChild(svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', class: 'const-name' }, c.name));
+        wrap.appendChild(inner);
+        gLines.appendChild(wrap);
+      }
+    }
+
+    // 2. Companion stars (plotted with authentic USNO 1st–5th magnitude glyphs)
+    for (const comp of Object.values(snapshot.companions)) {
+      const wx = shaToX(comp.sha);
+      const wy = decToY(comp.dec);
+      const wrap = svgEl('g', { transform: `translate(${wx.toFixed(2)},${wy.toFixed(2)})` });
+      const inner = svgEl('g', { class: 'sym-keep' });
+      const symId = `#sym-mag${Math.max(1, Math.min(5, comp.tier || 4))}`;
+      inner.appendChild(svgEl('use', { href: symId }));
+      if (comp.label) {
+        inner.appendChild(svgEl('text', {
+          x: comp.dx,
+          y: comp.dy,
+          'text-anchor': comp.anchor || 'start',
+          class: 'comp-lbl'
+        }, comp.label));
+      }
+      wrap.appendChild(inner);
+      gComps.appendChild(wrap);
+    }
+  }
+
+  function renderNavStarsLayer() {
+    const g = $('layer-stars');
+    g.innerHTML = '';
+    if (!snapshot) return;
+
+    const layout = Data.NAV_LABEL_LAYOUT || {};
+    for (const st of snapshot.stars) {
+      const wx = shaToX(st.sha);
+      const wy = decToY(st.dec);
+      const off = layout[st.no] || [8, 4, 'start'];
+
+      const belowCls = (state.showObserver && st.aboveHorizon === false) ? ' is-below-horizon' : '';
+      const node = svgEl('g', {
+        class: `nav-star-node${belowCls}`,
+        'data-body-id': st.id,
+        transform: `translate(${wx.toFixed(2)},${wy.toFixed(2)})`
+      });
+
+      const inner = svgEl('g', { class: 'sym-keep' });
+      // Invisible generous click target
+      inner.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 11, class: 'nav-star-hit' }));
+      inner.appendChild(svgEl('use', { href: `#sym-mag${st.magTier}` }));
+
+      const lblText = st.no === 0 ? 'Polaris' : `${st.no} ${st.name}`;
+      const lblCls = st.pub249 ? 'nav-star-lbl is-pub249' : 'nav-star-lbl';
+      inner.appendChild(svgEl('text', {
+        x: off[0],
+        y: off[1],
+        'text-anchor': off[2],
+        class: lblCls
+      }, lblText));
+
+      node.appendChild(inner);
+      attachBodyInteractions(node, st);
+      g.appendChild(node);
+    }
+  }
+
+  /** Compute collision-avoiding label offsets for the 6 Solar System bodies. */
+  function computeSolarSysLabelOffsets(bodies) {
+    // Default label placement: slightly right/up of icon
+    const placements = bodies.map((b) => ({
+      id: b.id,
+      x: shaToX(b.sha),
+      y: decToY(b.dec),
+      dx: b.id === 'sun' ? 14 : b.id === 'moon' ? 14 : 11,
+      dy: -10,
+      anchor: 'start'
+    }));
+
+    // Candidate offsets if two solar-system bodies sit close together (e.g. conjunction / New Moon)
+    const candidates = [
+      [14, -10, 'start'],
+      [14, 14, 'start'],
+      [-14, -10, 'end'],
+      [-14, 14, 'end'],
+      [0, -16, 'middle'],
+      [0, 21, 'middle']
+    ];
+
+    for (let i = 1; i < placements.length; i++) {
+      const cur = placements[i];
+      let hasClose = false;
+      for (let j = 0; j < i; j++) {
+        const prev = placements[j];
+        if (Math.hypot(cur.x - prev.x, cur.y - prev.y) < 55) {
+          hasClose = true;
+          break;
+        }
+      }
+      if (hasClose) {
+        // Pick candidate farthest from all prior label centers
+        let best = candidates[0];
+        let bestMinDist = -1;
+        for (const cand of candidates) {
+          const lx = cur.x + cand[0];
+          const ly = cur.y + cand[1];
+          let minD = Infinity;
+          for (let j = 0; j < i; j++) {
+            const p = placements[j];
+            const d = Math.hypot(lx - (p.x + p.dx), ly - (p.y + p.dy));
+            if (d < minD) minD = d;
+          }
+          if (minD > bestMinDist) {
+            bestMinDist = minD;
+            best = cand;
+          }
+        }
+        cur.dx = best[0];
+        cur.dy = best[1];
+        cur.anchor = best[2];
+      }
+    }
+
+    const map = {};
+    for (const p of placements) map[p.id] = p;
+    return map;
+  }
+
+  function renderSolarSystemLayer() {
+    const g = $('layer-solarsys');
+    g.innerHTML = '';
+    if (!state.showSolarSys || !snapshot) return;
+
+    const isNight = state.theme === 'night';
+    const allSS = [snapshot.sun, snapshot.moon, ...snapshot.planets];
+    const lblMap = computeSolarSysLabelOffsets(allSS);
+
+    // 1. Navigational Planets (drawn first so Sun & Moon sit cleanly on top if near)
+    for (const pl of snapshot.planets) {
+      const wx = shaToX(pl.sha);
+      const wy = decToY(pl.dec);
+      const col = isNight ? pl.colorNight : pl.color;
+      const off = lblMap[pl.id];
+
+      const node = svgEl('g', {
+        class: 'ss-body-node',
+        'data-body-id': pl.id,
+        transform: `translate(${wx.toFixed(2)},${wy.toFixed(2)})`
+      });
+      const inner = svgEl('g', { class: 'sym-keep' });
+      inner.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 13, class: 'nav-star-hit' }));
+      inner.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 8.8, class: 'planet-halo' }));
+
+      if (pl.key === 'saturn') {
+        // Distinctive ringed Saturn glyph
+        inner.appendChild(svgEl('ellipse', {
+          cx: 0, cy: 0, rx: 12.2, ry: 4.1,
+          transform: 'rotate(-24)',
+          class: 'saturn-ring',
+          stroke: col
+        }));
+      }
+      inner.appendChild(svgEl('circle', {
+        cx: 0, cy: 0, r: 6.8,
+        class: 'planet-disc',
+        fill: col,
+        stroke: isNight ? '#07101c' : '#ffffff'
+      }));
+      inner.appendChild(svgEl('text', {
+        x: 0, y: 0.4,
+        class: 'planet-glyph-txt',
+        fill: isNight ? '#07101c' : '#ffffff'
+      }, pl.glyph));
+
+      inner.appendChild(svgEl('text', {
+        x: off.dx, y: off.dy,
+        'text-anchor': off.anchor,
+        class: 'ss-lbl-txt',
+        fill: col
+      }, pl.name));
+
+      node.appendChild(inner);
+      attachBodyInteractions(node, pl);
+      g.appendChild(node);
+    }
+
+    // 2. Sun
+    {
+      const sun = snapshot.sun;
+      const wx = shaToX(sun.sha);
+      const wy = decToY(sun.dec);
+      const off = lblMap.sun;
+      const sunLblCol = isNight ? '#ffd966' : '#9c5900';
+
+      const node = svgEl('g', {
+        class: 'ss-body-node',
+        'data-body-id': 'sun',
+        transform: `translate(${wx.toFixed(2)},${wy.toFixed(2)})`
+      });
+      const inner = svgEl('g', { class: 'sym-keep' });
+      inner.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 16, class: 'nav-star-hit' }));
+      inner.appendChild(svgEl('use', { href: '#sym-sun' }));
+      inner.appendChild(svgEl('text', {
+        x: off.dx, y: off.dy,
+        'text-anchor': off.anchor,
+        class: 'ss-lbl-txt',
+        fill: sunLblCol
+      }, 'Sun'));
+
+      node.appendChild(inner);
+      attachBodyInteractions(node, sun);
+      g.appendChild(node);
+    }
+
+    // 3. Moon with exact phase disk oriented toward the Sun via bright-limb P.A. chi!
+    {
+      const moon = snapshot.moon;
+      const wx = shaToX(moon.sha);
+      const wy = decToY(moon.dec);
+      const off = lblMap.moon;
+      const moonLblCol = isNight ? '#e8eef8' : '#183554';
+      const r = 9.5;
+      const litPath = Engine.buildMoonLitPath(r, moon.phase.phaseAngleDeg);
+      const rot = -moon.phase.brightLimbPA; // N=up, E=left => CCW by chi points bright limb straight toward Sun!
+
+      const node = svgEl('g', {
+        class: 'ss-body-node',
+        'data-body-id': 'moon',
+        transform: `translate(${wx.toFixed(2)},${wy.toFixed(2)})`
+      });
+      const inner = svgEl('g', { class: 'sym-keep' });
+      inner.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 16, class: 'nav-star-hit' }));
+      inner.appendChild(svgEl('circle', { cx: 0, cy: 0, r: r + 2.4, class: 'planet-halo' }));
+      inner.appendChild(svgEl('circle', { cx: 0, cy: 0, r: r, class: 'chart-moon-dark' }));
+      if (litPath) {
+        const litG = svgEl('g', { transform: `rotate(${rot.toFixed(2)})` });
+        litG.appendChild(svgEl('path', { d: litPath, class: 'chart-moon-lit' }));
+        inner.appendChild(litG);
+      }
+      inner.appendChild(svgEl('circle', { cx: 0, cy: 0, r: r, class: 'chart-moon-rim' }));
+
+      const pct = Math.round(moon.phase.illuminatedPct);
+      inner.appendChild(svgEl('text', {
+        x: off.dx, y: off.dy,
+        'text-anchor': off.anchor,
+        class: 'ss-lbl-txt',
+        fill: moonLblCol
+      }, `Moon (${pct}%)`));
+
+      node.appendChild(inner);
+      attachBodyInteractions(node, moon);
+      g.appendChild(node);
+    }
+  }
+
+  function renderSelectionReticle() {
+    const g = $('layer-selection');
+    g.innerHTML = '';
+    const body = findBodyById(state.selectedId);
+    if (!body) return;
+
+    const wx = shaToX(body.sha);
+    const wy = decToY(body.dec);
+    const wrap = svgEl('g', { transform: `translate(${wx.toFixed(2)},${wy.toFixed(2)})`, 'pointer-events': 'none' });
+    const inner = svgEl('g', { class: 'sym-keep' });
+    inner.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 15.5, class: 'sel-reticle' }));
+    inner.appendChild(svgEl('line', { x1: -21, y1: 0, x2: -16.5, y2: 0, class: 'sel-cross' }));
+    inner.appendChild(svgEl('line', { x1: 16.5, y1: 0, x2: 21, y2: 0, class: 'sel-cross' }));
+    inner.appendChild(svgEl('line', { x1: 0, y1: -21, x2: 0, y2: -16.5, class: 'sel-cross' }));
+    inner.appendChild(svgEl('line', { x1: 0, y1: 16.5, x2: 0, y2: 21, class: 'sel-cross' }));
+    wrap.appendChild(inner);
+    g.appendChild(wrap);
+  }
+
+  // ── Hover Tooltip & Selection Interactions ─────────────────────────────────
+  function attachBodyInteractions(node, body) {
+    node.addEventListener('pointerenter', (e) => {
+      if (activePointers.size > 0) return;
+      showTooltip(body, e);
+    });
+    node.addEventListener('pointermove', (e) => {
+      if (activePointers.size > 0) { hideTooltip(); return; }
+      positionTooltip(e);
+    });
+    node.addEventListener('pointerleave', () => hideTooltip());
+    node.addEventListener('click', (e) => {
+      if (dragMoved) return;
+      e.stopPropagation();
+      selectBody(body.id, false);
+    });
+  }
+
+  function showTooltip(body, e) {
+    const tt = $('chart-tooltip');
+    let title = body.name;
+    if (body.kind === 'star') {
+      title = body.no === 0 ? `Polaris (${body.bayer})` : `#${body.no} ${body.name} (${body.bayer})`;
+    } else if (body.kind === 'planet') {
+      title = `${body.glyph} ${body.name}`;
+    } else if (body.kind === 'sun') {
+      title = `☉ Sun`;
+    } else if (body.kind === 'moon') {
+      title = `☾ Moon — ${body.phase.phaseName}`;
+    }
+
+    const rows = [
+      ['SHA', M.fmtDM360(body.sha, 1)],
+      ['Dec', M.fmtDM(body.dec, 1, 'N', 'S')],
+      ['GHA', M.fmtDM360(body.gha, 1)],
+      ['RA', fmtRAShort(body.ra)]
+    ];
+    if (body.kind === 'star') {
+      rows.push(['Mag', body.magLabel + (body.pub249 ? ' · Pub. 249' : '')]);
+      rows.push(['Const.', body.constellation]);
+    } else if (body.kind === 'moon') {
+      rows.push(['Illum.', `${body.phase.illuminatedPct.toFixed(1)}% (age ${body.phase.ageDays.toFixed(1)}d)`]);
+      rows.push(['HP / SD', `${body.hp.toFixed(1)}′ / ${body.sd.toFixed(1)}′`]);
+    } else if (body.kind === 'sun') {
+      rows.push(['SD / R', `${body.sd.toFixed(1)}′ · ${body.distAU.toFixed(4)} AU`]);
+    } else if (body.kind === 'planet') {
+      rows.push(['Mag', `${body.mag.toFixed(1)} · ${body.elongation.deg.toFixed(0)}° ${body.elongation.side}`]);
+      rows.push(['Dist.', `${body.distAU.toFixed(3)} AU (HP ${body.hp.toFixed(2)}′)`]);
+    }
+    if (state.showObserver && Number.isFinite(body.hcDeg)) {
+      rows.push(['Hc / Zn', `${body.hcDeg.toFixed(1)}° / ${M.pad2(Math.round(body.znDeg))}°${body.aboveHorizon ? '' : ' (below)'}`]);
+    }
+
+    tt.innerHTML = `
+      <div class="sc-tt-title">${escHtml(title)}</div>
+      <div class="sc-tt-grid">
+        ${rows.map(([k, v]) => `<span class="sc-tt-k">${escHtml(k)}</span><span class="sc-tt-v">${escHtml(v)}</span>`).join('')}
+      </div>
+    `;
+    tt.hidden = false;
+    positionTooltip(e);
+  }
+
+  function positionTooltip(e) {
+    const tt = $('chart-tooltip');
+    if (tt.hidden) return;
+    const vp = $('chart-viewport').getBoundingClientRect();
+    let left = e.clientX - vp.left + 16;
+    let top = e.clientY - vp.top + 16;
+    const ttW = tt.offsetWidth || 220;
+    const ttH = tt.offsetHeight || 120;
+    if (left + ttW > vp.width - 10) left = e.clientX - vp.left - ttW - 14;
+    if (top + ttH > vp.height - 10) top = e.clientY - vp.top - ttH - 14;
+    tt.style.left = `${Math.max(8, left)}px`;
+    tt.style.top = `${Math.max(8, top)}px`;
+  }
+
+  function hideTooltip() {
+    $('chart-tooltip').hidden = true;
+  }
+
+  // ── Body Lookup & Companion Panels (Solar System, Inspector, Fig. 4 Table) ─
+  function findBodyById(id) {
+    if (!snapshot || !id) return null;
+    if (id === 'sun') return snapshot.sun;
+    if (id === 'moon') return snapshot.moon;
+    const pl = snapshot.planets.find((p) => p.id === id);
+    if (pl) return pl;
+    return snapshot.stars.find((s) => s.id === id) || null;
+  }
+
+  function selectBody(id, shouldPanZoom = false) {
+    state.selectedId = id;
+    renderSelectionReticle();
+    renderSolarSystemCards();
+    renderInspector();
+    highlightSelectedTableRow();
+
+    if (shouldPanZoom) {
+      const b = findBodyById(id);
+      if (b) {
+        const targetZoom = Math.max(state.cam.zoom, 3.0);
+        state.activeRegion = null;
+        updateRegionHighlight();
+        animateCameraTo(b.sha, b.dec, targetZoom);
+      }
+    }
+  }
+
+  function renderSolarSystemCards() {
+    const wrap = $('solar-system-cards');
+    if (!snapshot) return;
+
+    const u = snapshot.utc;
+    const utcStr = `${u.year}-${M.pad2(u.month)}-${M.pad2(u.day)} ${M.pad2(u.h)}:${M.pad2(u.m)}:${M.pad2(u.s)} UTC`;
+    $('ss-utc-sub').textContent = utcStr;
+    $('ss-aries-pill').innerHTML = `GHA ♈&#xFE0E; = ${M.fmtDM360(snapshot.ghaAries, 1)} · ε = ${snapshot.obliquityDeg.toFixed(3)}°`;
+    $('plate-utc-stamp').textContent = utcStr;
+    $('plate-aries-stamp').innerHTML = `GHA ♈&#xFE0E; ${M.fmtDM360(snapshot.ghaAries, 1)}`;
+
+    const cards = [];
+
+    // Sun card
+    const sun = snapshot.sun;
+    cards.push(`
+      <button type="button" class="sc-ss-card sc-ss-card-sun${state.selectedId === 'sun' ? ' is-selected' : ''}" data-pick="sun">
+        <div class="sc-ss-top">
+          <span class="sc-ss-name">Sun</span>
+          <span class="sc-ss-glyph" style="color:#d48c08;">☉</span>
+        </div>
+        <div class="sc-ss-sub">SD ${sun.sd.toFixed(1)}′ · ${sun.distAU.toFixed(4)} AU</div>
+        <div class="sc-ss-coords">
+          <div><span>SHA</span> ${M.fmtDM360(sun.sha, 1)}</div>
+          <div><span>Dec</span> ${M.fmtDM(sun.dec, 1, 'N', 'S')}</div>
+          <div><span>GHA</span> ${M.fmtDM360(sun.gha, 1)}</div>
+        </div>
+      </button>
+    `);
+
+    // Moon card with crisp live phase SVG
+    const moon = snapshot.moon;
+    cards.push(`
+      <button type="button" class="sc-ss-card sc-ss-card-moon${state.selectedId === 'moon' ? ' is-selected' : ''}" data-pick="moon">
+        <div class="sc-ss-top">
+          <div>
+            <div class="sc-ss-name">Moon</div>
+            <div class="sc-ss-sub">${escHtml(moon.phase.phaseName)} (${moon.phase.illuminatedPct.toFixed(0)}%)</div>
+          </div>
+          ${Engine.renderMoonPhaseSvg(moon.phase, 36, 'upright')}
+        </div>
+        <div class="sc-ss-coords">
+          <div><span>SHA</span> ${M.fmtDM360(moon.sha, 1)}</div>
+          <div><span>Dec</span> ${M.fmtDM(moon.dec, 1, 'N', 'S')}</div>
+          <div><span>HP</span> ${moon.hp.toFixed(1)}′ · Age ${moon.phase.ageDays.toFixed(1)}d</div>
+        </div>
+      </button>
+    `);
+
+    // 4 Navigational Planets
+    for (const pl of snapshot.planets) {
+      cards.push(`
+        <button type="button" class="sc-ss-card sc-ss-card-${pl.key}${state.selectedId === pl.id ? ' is-selected' : ''}" data-pick="${pl.id}">
+          <div class="sc-ss-top">
+            <span class="sc-ss-name">${escHtml(pl.name)}</span>
+            <span class="sc-ss-glyph" style="color:${pl.color};">${pl.glyph}</span>
+          </div>
+          <div class="sc-ss-sub">Mag ${pl.mag.toFixed(1)} · ${pl.elongation.deg.toFixed(0)}° ${pl.elongation.side} of Sun</div>
+          <div class="sc-ss-coords">
+            <div><span>SHA</span> ${M.fmtDM360(pl.sha, 1)}</div>
+            <div><span>Dec</span> ${M.fmtDM(pl.dec, 1, 'N', 'S')}</div>
+            <div><span>GHA</span> ${M.fmtDM360(pl.gha, 1)}</div>
+          </div>
+        </button>
+      `);
+    }
+
+    wrap.innerHTML = cards.join('');
+    wrap.querySelectorAll('[data-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => selectBody(btn.dataset.pick, true));
+    });
+  }
+
+  function renderInspector() {
+    const box = $('body-inspector');
+    const body = findBodyById(state.selectedId) || (snapshot && snapshot.moon);
+    if (!body) {
+      box.innerHTML = '<p class="sc-panel-desc">Select any star or solar system body to inspect.</p>';
+      return;
+    }
+
+    let iconHtml = '';
+    let title = body.name;
+    let subtitle = '';
+    const pills = [];
+    const dl = [];
+    let note = '';
+
+    if (body.kind === 'moon') {
+      iconHtml = Engine.renderMoonPhaseSvg(body.phase, 46, 'upright');
+      title = 'Moon';
+      subtitle = `${body.phase.phaseName} · ${body.phase.illuminatedPct.toFixed(1)}% illuminated`;
+      pills.push(`<span class="sc-pill sc-pill-sky">Age ${body.phase.ageDays.toFixed(1)} / 29.5 d</span>`);
+      pills.push(`<span class="sc-pill sc-pill-pub">Elong. ${body.phase.elongationDeg.toFixed(1)}°</span>`);
+      dl.push(
+        ['Sidereal Hour Angle (SHA)', M.fmtDM360(body.sha, 1)],
+        ['Right Ascension (RA)', fmtRA(body.ra)],
+        ['Declination (Dec)', M.fmtDM(body.dec, 1, 'N', 'S')],
+        ['Greenwich Hour Angle (GHA)', M.fmtDM360(body.gha, 1)],
+        ['Horizontal Parallax (HP)', `${body.hp.toFixed(2)}′`],
+        ['Semi-Diameter (SD)', `${body.sd.toFixed(2)}′`],
+        ['Distance (Geocentric)', `${Math.round(body.distKm).toLocaleString()} km`],
+        ['Bright-Limb P.A. (χ)', `${body.phase.brightLimbPA.toFixed(1)}° (E of N)`]
+      );
+      note = 'On the star chart, the Moon disk is rotated by the exact Meeus Ch. 48 bright-limb position angle χ so its illuminated limb faces directly toward the Sun along the ecliptic.';
+    } else if (body.kind === 'sun') {
+      iconHtml = '<span style="color:#d48c08;font-size:1.85rem;">☉</span>';
+      title = 'Sun';
+      subtitle = `Apparent Ecliptic Longitude λ = ${body.lambda.toFixed(2)}°`;
+      pills.push(`<span class="sc-pill sc-pill-pub">Mag −26.7</span>`);
+      pills.push(`<span class="sc-pill sc-pill-sky">SD ${body.sd.toFixed(2)}′</span>`);
+      dl.push(
+        ['Sidereal Hour Angle (SHA)', M.fmtDM360(body.sha, 1)],
+        ['Right Ascension (RA)', fmtRA(body.ra)],
+        ['Declination (Dec)', M.fmtDM(body.dec, 1, 'N', 'S')],
+        ['Greenwich Hour Angle (GHA)', M.fmtDM360(body.gha, 1)],
+        ['Semi-Diameter (SD)', `${body.sd.toFixed(2)}′`],
+        ['Horizontal Parallax (HP)', `${body.hp.toFixed(3)}′`],
+        ['Earth–Sun Radius (R)', `${body.distAU.toFixed(5)} AU`],
+        ['True Obliquity (ε)', `${snapshot.obliquityDeg.toFixed(4)}°`]
+      );
+      note = 'The Sun always rides directly along the dashed ecliptic curve, crossing SHA 0°/360° at the Vernal Equinox, SHA 270° (+23.4°) at Summer Solstice, SHA 180° at Autumnal Equinox, and SHA 90° (−23.4°) at Winter Solstice.';
+    } else if (body.kind === 'planet') {
+      iconHtml = `<span style="color:${body.color};font-size:1.75rem;font-weight:700;">${body.glyph}</span>`;
+      title = body.name;
+      subtitle = `Navigational Planet · ${body.elongation.visibility}`;
+      pills.push(`<span class="sc-pill sc-pill-pub">Mag ${body.mag.toFixed(1)}</span>`);
+      pills.push(`<span class="sc-pill sc-pill-sky">Elong. ${body.elongation.deg.toFixed(1)}° ${body.elongation.side}</span>`);
+      dl.push(
+        ['Sidereal Hour Angle (SHA)', M.fmtDM360(body.sha, 1)],
+        ['Right Ascension (RA)', fmtRA(body.ra)],
+        ['Declination (Dec)', M.fmtDM(body.dec, 1, 'N', 'S')],
+        ['Greenwich Hour Angle (GHA)', M.fmtDM360(body.gha, 1)],
+        ['Geocentric Distance (Δ)', `${body.distAU.toFixed(4)} AU`],
+        ['Heliocentric Distance (r)', `${body.helioAU.toFixed(4)} AU`],
+        ['Horizontal Parallax (HP)', `${body.hp.toFixed(2)}′`],
+        ['Disk Illumination', `${body.illuminatedPct.toFixed(1)}% (i = ${body.phaseAngle.toFixed(1)}°)`]
+      );
+      note = 'Computed with JPL Standish (1800–2050) orbital elements, Earth–Moon barycenter correction, 2-step light-time iteration, Jupiter–Saturn 5:2 mutual perturbations, precession, nutation, and aberration.';
+    } else if (body.kind === 'star') {
+      iconHtml = `<span style="color:#102437;font-size:1.6rem;">★</span>`;
+      title = body.no === 0 ? 'Polaris' : `#${body.no} ${body.name}`;
+      subtitle = `${body.bayer} · ${body.constellation}`;
+      pills.push(`<span class="sc-pill sc-pill-sky">Mag ${escHtml(body.magLabel)}</span>`);
+      if (body.pub249) {
+        pills.push('<span class="sc-pill sc-pill-pub">Pub. 249 Vol. 1 (Underlined)</span>');
+      } else if (body.no === 0) {
+        pills.push('<span class="sc-pill sc-pill-pub">North Pole Star</span>');
+      } else {
+        pills.push('<span class="sc-pill sc-pill-sky">Nautical Almanac Selected Star</span>');
+      }
+      dl.push(
+        ['Almanac Number', body.no === 0 ? 'Polaris (Unnumbered)' : `#${body.no} of 57`],
+        ['Sidereal Hour Angle (SHA)', M.fmtDM360(body.sha, 1)],
+        ['Right Ascension (RA)', fmtRA(body.ra)],
+        ['Declination (Dec)', M.fmtDM(body.dec, 1, 'N', 'S')],
+        ['Greenwich Hour Angle (GHA)', M.fmtDM360(body.gha, 1)],
+        ['GHA ♈︎ + SHA Check', `${M.fmtDM360(snapshot.ghaAries, 1)} + ${M.fmtDM360(body.sha, 1)}`],
+        ['Proper Motion (μα*, μδ)', `${body.star.pmRaMas.toFixed(1)}, ${body.star.pmDecMas.toFixed(1)} mas/yr`]
+      );
+      note = 'Apparent coordinates include proper motion from J2000.0, rigorous IAU 1976 precession (ζ, z, θ), nutation, and annual aberration — matching Form 104 and Lunar Distance.';
+    }
+
+    if (state.showObserver && Number.isFinite(body.hcDeg)) {
+      pills.push(
+        body.aboveHorizon
+          ? `<span class="sc-pill sc-pill-vis">Above Horizon · Hc ${body.hcDeg.toFixed(1)}°</span>`
+          : `<span class="sc-pill sc-pill-low">Below Horizon · Hc ${body.hcDeg.toFixed(1)}°</span>`
+      );
+      dl.push(
+        ['Local Hour Angle (LHA)', M.fmtDM360(body.lha, 1)],
+        ['Computed Altitude (Hc)', `${body.hcDeg.toFixed(1)}° (${body.aboveHorizon ? 'Visible' : 'Set'})`],
+        ['True Azimuth (Zn)', `${body.znDeg.toFixed(1)}° T`]
+      );
+    }
+
+    box.innerHTML = `
+      <div class="sc-insp-header">
+        <div class="sc-insp-icon">${iconHtml}</div>
+        <div>
+          <h4 class="sc-insp-title">${escHtml(title)}</h4>
+          <p class="sc-insp-sub">${escHtml(subtitle)}</p>
+        </div>
+      </div>
+      <div class="sc-insp-pills">${pills.join('')}</div>
+      <dl class="sc-insp-dl">
+        ${dl.map(([k, v]) => `<dt>${k}</dt><dd>${escHtml(v)}</dd>`).join('')}
+      </dl>
+      <p class="sc-insp-note">${note}</p>
+    `;
+  }
+
+  function renderStarIndexTable() {
+    const tbody = $('star-index-tbody');
+    if (!snapshot) return;
+
+    // Show/hide observer column header
+    document.querySelectorAll('#star-index-table .obs-col').forEach((el) => {
+      el.hidden = !state.showObserver;
+    });
+
+    const q = state.searchQuery.trim().toLowerCase();
+    let list = snapshot.stars.slice();
+
+    if (state.starFilter === 'pub249') list = list.filter((s) => s.pub249);
+    else if (state.starFilter === 'mag1') list = list.filter((s) => s.mag < 1.5);
+    else if (state.starFilter === 'north') list = list.filter((s) => s.dec >= 0);
+    else if (state.starFilter === 'south') list = list.filter((s) => s.dec < 0);
+
+    if (q) {
+      list = list.filter((s) =>
+        s.name.toLowerCase().includes(q)
+        || s.bayer.toLowerCase().includes(q)
+        || s.constellation.toLowerCase().includes(q)
+        || String(s.no) === q
+      );
+    }
+
+    const sortMode = state.starSort;
+    list.sort((a, b) => {
+      if (sortMode === 'name') return a.name.localeCompare(b.name);
+      if (sortMode === 'mag') return a.mag - b.mag;
+      if (sortMode === 'sha') return a.sha - b.sha;
+      if (sortMode === 'dec') return b.dec - a.dec;
+      // Default 'no': 1..57 then Polaris (0) at end
+      return (a.no === 0 ? 99 : a.no) - (b.no === 0 ? 99 : b.no);
+    });
+
+    const rowsHtml = list.map((s) => {
+      const selCls = s.id === state.selectedId ? ' class="is-selected"' : '';
+      const nameHtml = s.pub249
+        ? `<span class="sc-star-name-pub">${escHtml(s.name)}</span>`
+        : escHtml(s.name);
+      const obsCell = state.showObserver
+        ? `<td class="num-col obs-col">${Number.isFinite(s.hcDeg) ? `${s.hcDeg.toFixed(1)}° / ${String(Math.round(s.znDeg)).padStart(3, '0')}°` : '—'}</td>`
+        : '';
+      return `
+        <tr data-star-id="${escHtml(s.id)}"${selCls}>
+          <td class="num-col">${s.no === 0 ? '—' : s.no}</td>
+          <td>${nameHtml}</td>
+          <td>${escHtml(s.bayer)}</td>
+          <td>${escHtml(s.constellation)}</td>
+          <td class="num-col">${escHtml(s.magLabel)}</td>
+          <td class="num-col">${M.fmtDM360(s.sha, 1)}</td>
+          <td class="num-col">${fmtRAShort(s.ra)}</td>
+          <td class="num-col">${M.fmtDM(s.dec, 1, 'N', 'S')}</td>
+          <td class="num-col">${M.fmtDM360(s.gha, 1)}</td>
+          ${obsCell}
+        </tr>
+      `;
+    }).join('');
+
+    tbody.innerHTML = rowsHtml || '<tr><td colspan="10" style="text-align:center;padding:1rem;color:#555;">No matching navigational stars.</td></tr>';
+    tbody.querySelectorAll('tr[data-star-id]').forEach((tr) => {
+      tr.addEventListener('click', () => selectBody(tr.dataset.starId, true));
+    });
+  }
+
+  function highlightSelectedTableRow() {
+    document.querySelectorAll('#star-index-tbody tr').forEach((tr) => {
+      tr.classList.toggle('is-selected', tr.dataset.starId === state.selectedId);
+    });
+  }
+
+  // ── Master Recompute & Render Pipeline ─────────────────────────────────────
+  function recomputeAndRender() {
+    const u = parseUTCInputs();
+    let observer = null;
+    if (state.showObserver) {
+      const latSign = state.obsLatHemi === 'S' ? -1 : 1;
+      const lonSign = state.obsLonHemi === 'W' ? -1 : 1;
+      observer = {
+        latDeg: latSign * Math.abs(state.obsLatDeg),
+        lonEastDeg: lonSign * Math.abs(state.obsLonDeg)
+      };
+    }
+
+    snapshot = Engine.computeSkySnapshot(u.year, u.month, u.day, u.h, u.m, u.s, observer);
+
+    if (observer && snapshot.observer) {
+      $('obs-readout').innerHTML = `LHA ♈&#xFE0E; = ${M.fmtDM360(snapshot.observer.lhaAries, 1)} · Zenith SHA ${snapshot.observer.zenithSha.toFixed(1)}°, Dec ${M.fmtDM(snapshot.observer.zenithDec, 1, 'N', 'S')}`;
+    }
+
+    lastGridBucket = -1; // ensure grid stays synced
+    applyCameraTransform();
+    renderObserverLayer();
+    renderMeridianLayer();
+    renderEclipticLayer();
+    renderConstellationsLayer();
+    renderNavStarsLayer();
+    renderSolarSystemLayer();
+    renderSelectionReticle();
+    renderSolarSystemCards();
+    renderInspector();
+    renderStarIndexTable();
+  }
+
+  // ── UI Builders (Presets & Region Buttons) ─────────────────────────────────
+  function renderPresetButtons() {
+    const wrap = $('preset-buttons');
+    wrap.innerHTML = EPOCH_PRESETS.map((p) =>
+      `<button type="button" class="preset-btn${state.presetId === p.id ? ' active' : ''}" data-preset="${p.id}">${escHtml(p.label)}</button>`
+    ).join('');
+    wrap.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => loadEpochPreset(btn.dataset.preset));
+    });
+  }
+
+  function updatePresetHighlight() {
+    document.querySelectorAll('#preset-buttons .preset-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.preset === state.presetId);
+    });
+  }
+
+  function loadEpochPreset(presetId) {
+    stopAnimation();
+    const p = EPOCH_PRESETS.find((x) => x.id === presetId) || EPOCH_PRESETS[0];
+    state.presetId = p.id;
+    updatePresetHighlight();
+    if (p.now) {
+      setUTCFromDateObj(new Date());
+      state.selectedId = 'moon';
+    } else {
+      state.utcDate = p.date;
+      state.utcTime = p.time;
+      $('in-date').value = p.date;
+      $('in-time').value = p.time;
+      if (p.select) state.selectedId = p.select;
+    }
+    recomputeAndRender();
+  }
+
+  function renderRegionButtons() {
+    const wrap = $('region-pills');
+    const items = Data.REGION_PRESETS.map((r) =>
+      `<button type="button" class="sc-region-btn${state.activeRegion === r.id ? ' active' : ''}" data-region="${r.id}">${escHtml(r.label)}</button>`
+    );
+    items.push('<button type="button" class="sc-region-btn body-jump" data-jump="sun" title="Pan and zoom to Sun">☉ Sun</button>');
+    items.push('<button type="button" class="sc-region-btn body-jump" data-jump="moon" title="Pan and zoom to Moon">☾ Moon</button>');
+    wrap.innerHTML = items.join('');
+
+    wrap.querySelectorAll('[data-region]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const reg = Data.REGION_PRESETS.find((r) => r.id === btn.dataset.region);
+        if (!reg) return;
+        state.activeRegion = reg.id;
+        updateRegionHighlight();
+        animateCameraTo(reg.shaCenter, reg.decCenter, reg.zoom);
+      });
+    });
+    wrap.querySelectorAll('[data-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => selectBody(btn.dataset.jump, true));
+    });
+  }
+
+  function updateRegionHighlight() {
+    document.querySelectorAll('#region-pills [data-region]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.region === state.activeRegion);
+    });
+  }
+
+  // ── Animation (Play / Pause) ───────────────────────────────────────────────
+  function stopAnimation() {
+    if (state.playTimer) {
+      clearInterval(state.playTimer);
+      state.playTimer = null;
+    }
+    state.isPlaying = false;
+    const btn = $('btn-play');
+    btn.classList.remove('is-playing');
+    btn.textContent = '▶ Play';
+  }
+
+  function toggleAnimation() {
+    if (state.isPlaying) {
+      stopAnimation();
+      return;
+    }
+    state.isPlaying = true;
+    const btn = $('btn-play');
+    btn.classList.add('is-playing');
+    btn.textContent = '⏸ Pause';
+    state.playTimer = setInterval(() => {
+      stepUTCMinutes(state.playStepMin);
+    }, 350);
+  }
+
+  // ── Pan, Zoom & Pointer Event Binding ──────────────────────────────────────
+  function bindChartInteractions() {
+    const svg = $('star-chart-svg');
+
+    // Mouse-wheel zoom centered on cursor
+    svg.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      hideTooltip();
+      const pt = clientToSvg(e.clientX, e.clientY);
+      const factor = e.deltaY < 0 ? 1.22 : 1 / 1.22;
+      zoomAroundPoint(factor, pt.x, pt.y);
+    }, { passive: false });
+
+    // Double-click to zoom in smoothly on clicked spot (Shift+dblclick to zoom out)
+    svg.addEventListener('dblclick', (e) => {
+      const pt = clientToSvg(e.clientX, e.clientY);
+      if (pt.x < ML || pt.x > ML + WORLD_W || pt.y < MT || pt.y > MT + WORLD_H) return;
+      const w = screenToWorld(pt.x, pt.y);
+      const targetZoom = e.shiftKey
+        ? Math.max(MIN_ZOOM, state.cam.zoom / 2)
+        : Math.min(MAX_ZOOM, state.cam.zoom * 2);
+      state.activeRegion = targetZoom <= 1.01 ? 'full' : null;
+      updateRegionHighlight();
+      animateCameraTo(xToSha(w.x), yToDec(w.y), targetZoom, 260);
+    });
+
+    // Unified Pointer Events for click-drag pan + two-finger pinch-zoom
+    svg.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (animRafId) { cancelAnimationFrame(animRafId); animRafId = null; }
+      svg.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 1) {
+        dragMoved = false;
+        dragStartScreen = clientToSvg(e.clientX, e.clientY);
+        dragStartCam = { ...state.cam };
+        svg.classList.add('is-dragging');
+      } else if (activePointers.size === 2) {
+        dragMoved = true;
+        hideTooltip();
+        const [p1, p2] = Array.from(activePointers.values());
+        pinchStartDist = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
+        pinchStartZoom = state.cam.zoom;
+        const midSvg = clientToSvg((p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+        pinchAnchorWorld = screenToWorld(midSvg.x, midSvg.y);
+      }
+    });
+
+    svg.addEventListener('pointermove', (e) => {
+      const curSvg = clientToSvg(e.clientX, e.clientY);
+
+      // Update live cursor SHA / RA / Dec HUD whenever pointer is inside sky box
+      if (curSvg.x >= ML && curSvg.x <= ML + WORLD_W && curSvg.y >= MT && curSvg.y <= MT + WORLD_H) {
+        const w = screenToWorld(curSvg.x, curSvg.y);
+        const sha = Math.max(0, Math.min(360, xToSha(w.x)));
+        const dec = Math.max(-90, Math.min(90, yToDec(w.y)));
+        const ra = M.wrap360(360 - sha);
+        const decStr = `${Math.abs(dec).toFixed(1)}° ${dec >= 0 ? 'N' : 'S'}`;
+        $('cursor-coords').textContent = `SHA ${sha.toFixed(1)}° · RA ${fmtRAShort(ra)} · Dec ${decStr}`;
+      }
+
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 1 && dragStartScreen && dragStartCam) {
+        const dxSvg = curSvg.x - dragStartScreen.x;
+        const dySvg = curSvg.y - dragStartScreen.y;
+        if (Math.hypot(dxSvg, dySvg) > 4) {
+          dragMoved = true;
+          hideTooltip();
+        }
+        if (dragMoved) {
+          state.cam.cx = dragStartCam.cx - dxSvg / dragStartCam.zoom;
+          state.cam.cy = dragStartCam.cy - dySvg / dragStartCam.zoom;
+          state.activeRegion = null;
+          updateRegionHighlight();
+          applyCameraTransform();
+        }
+      } else if (activePointers.size === 2 && pinchAnchorWorld) {
+        const [p1, p2] = Array.from(activePointers.values());
+        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
+        const midSvg = clientToSvg((p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+        const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinchStartZoom * (dist / pinchStartDist)));
+        state.cam.zoom = newZoom;
+        state.cam.cx = pinchAnchorWorld.x - (midSvg.x - ML - WORLD_W / 2) / newZoom;
+        state.cam.cy = pinchAnchorWorld.y - (midSvg.y - MT - WORLD_H / 2) / newZoom;
+        state.activeRegion = null;
+        updateRegionHighlight();
+        applyCameraTransform();
+      }
+    });
+
+    const endPointer = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) {
+        svg.classList.remove('is-dragging');
+        dragStartScreen = null;
+        dragStartCam = null;
+        pinchAnchorWorld = null;
+        setTimeout(() => { dragMoved = false; }, 0);
+      } else if (activePointers.size === 1) {
+        // Transition cleanly from pinch back to 1-finger pan
+        const [rem] = Array.from(activePointers.values());
+        dragStartScreen = clientToSvg(rem.x, rem.y);
+        dragStartCam = { ...state.cam };
+      }
+    };
+    svg.addEventListener('pointerup', endPointer);
+    svg.addEventListener('pointercancel', endPointer);
+  }
+
+  // ── Bind All Controls ──────────────────────────────────────────────────────
+  function bindControls() {
+    $('in-date').addEventListener('change', () => {
+      stopAnimation();
+      state.utcDate = $('in-date').value;
+      state.presetId = null;
+      updatePresetHighlight();
+      recomputeAndRender();
+    });
+    $('in-time').addEventListener('change', () => {
+      stopAnimation();
+      state.utcTime = $('in-time').value;
+      state.presetId = null;
+      updatePresetHighlight();
+      recomputeAndRender();
+    });
+    $('btn-now').addEventListener('click', () => loadEpochPreset('now'));
+
+    document.querySelectorAll('[data-step-min]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        stopAnimation();
+        stepUTCMinutes(Number(btn.dataset.stepMin));
+      });
+    });
+
+    $('btn-play').addEventListener('click', toggleAnimation);
+    $('sel-play-rate').addEventListener('change', (e) => {
+      state.playStepMin = Number(e.target.value) || 1440;
+    });
+
+    // Layer toggles
+    $('opt-solarsys').addEventListener('change', (e) => {
+      state.showSolarSys = e.target.checked;
+      renderSolarSystemLayer();
+    });
+    $('opt-constellations').addEventListener('change', (e) => {
+      state.showConstellations = e.target.checked;
+      renderConstellationsLayer();
+    });
+    $('opt-ecliptic').addEventListener('change', (e) => {
+      state.showEcliptic = e.target.checked;
+      renderEclipticLayer();
+    });
+    $('opt-pub249').addEventListener('change', (e) => {
+      state.showPub249 = e.target.checked;
+      $('chart-plate').classList.toggle('hide-pub249', !state.showPub249);
+    });
+    $('opt-meridian').addEventListener('change', (e) => {
+      state.showMeridian = e.target.checked;
+      renderMeridianLayer();
+    });
+    $('opt-observer').addEventListener('change', (e) => {
+      state.showObserver = e.target.checked;
+      $('observer-bar').hidden = !state.showObserver;
+      recomputeAndRender();
+    });
+
+    // Observer inputs
+    const onObsChange = () => {
+      state.obsLatDeg = parseFloat($('in-obs-lat').value) || 0;
+      state.obsLatHemi = $('in-obs-lat-hemi').value;
+      state.obsLonDeg = parseFloat($('in-obs-lon').value) || 0;
+      state.obsLonHemi = $('in-obs-lon-hemi').value;
+      if (state.showObserver) recomputeAndRender();
+    };
+    ['in-obs-lat', 'in-obs-lat-hemi', 'in-obs-lon', 'in-obs-lon-hemi'].forEach((id) => {
+      $(id).addEventListener('change', onObsChange);
+    });
+
+    // Theme toggle
+    const setTheme = (t) => {
+      state.theme = t;
+      $('chart-plate').classList.toggle('theme-paper', t === 'paper');
+      $('chart-plate').classList.toggle('theme-night', t === 'night');
+      $('theme-paper').classList.toggle('active', t === 'paper');
+      $('theme-night').classList.toggle('active', t === 'night');
+      renderSolarSystemLayer();
+    };
+    $('theme-paper').addEventListener('click', () => setTheme('paper'));
+    $('theme-night').addEventListener('click', () => setTheme('night'));
+
+    // Zoom toolbar buttons
+    $('btn-zoom-in').addEventListener('click', () => {
+      zoomAroundPoint(1.45, ML + WORLD_W / 2, MT + WORLD_H / 2);
+    });
+    $('btn-zoom-out').addEventListener('click', () => {
+      zoomAroundPoint(1 / 1.45, ML + WORLD_W / 2, MT + WORLD_H / 2);
+    });
+    $('btn-zoom-reset').addEventListener('click', () => {
+      state.activeRegion = 'full';
+      updateRegionHighlight();
+      animateCameraTo(180, 0, 1.0);
+    });
+
+    // Center on selected body
+    $('btn-center-selected').addEventListener('click', () => {
+      const b = findBodyById(state.selectedId);
+      if (b) {
+        state.activeRegion = null;
+        updateRegionHighlight();
+        animateCameraTo(b.sha, b.dec, Math.max(state.cam.zoom, 3.2));
+      }
+    });
+
+    // Figure 4 Star Index search / filter / sort
+    $('in-star-search').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderStarIndexTable();
+    });
+    $('sel-star-filter').addEventListener('change', (e) => {
+      state.starFilter = e.target.value;
+      renderStarIndexTable();
+    });
+    $('sel-star-sort').addEventListener('change', (e) => {
+      state.starSort = e.target.value;
+      renderStarIndexTable();
+    });
+
+    // Print
+    $('btn-print').addEventListener('click', () => window.print());
+  }
+
+  // ── Bootstrap ──────────────────────────────────────────────────────────────
+  function init() {
+    initFontScale();
+    renderPresetButtons();
+    renderRegionButtons();
+    bindChartInteractions();
+    bindControls();
+    // Initialize with current UTC date/time
+    loadEpochPreset('now');
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

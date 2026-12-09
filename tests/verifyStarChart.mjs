@@ -1,0 +1,197 @@
+/**
+ * verifyStarChart.mjs — Automated verification suite for the Interactive Navigational Star Chart.
+ *
+ * Verifies:
+ *  1. Complete 57 Nautical Almanac stars + Polaris catalog integrity & 2016 Figure 4 SHA/Dec agreement
+ *  2. All 50 constellation stick-figure polylines resolve to valid precessed stars
+ *  3. Exact ephemeris parity with CelNav.Ephemeris.getAlmanacData (shared with index.html & lunar.html)
+ *  4. Lunar phase illumination, waxing/waning, bright-limb P.A. orientation & SVG path soundness
+ *  5. Planetary visual magnitudes, solar elongations, and observer zenith/horizon exactness
+ *  6. DOM ID integrity between starchart.html and js/starChartApp.js + Windows Aries monochrome check
+ *
+ * Run: node tests/verifyStarChart.mjs
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '..');
+
+const ctx = {
+  console, Math, Date, Number, String, Array, Object, Boolean, Error,
+  isFinite, isNaN, parseFloat, parseInt, Set, Map
+};
+ctx.globalThis = ctx;
+ctx.window = ctx;
+
+for (const rel of [
+  'js/mathUtils.js',
+  'js/stars.js',
+  'js/ephemeris.js',
+  'js/sightReduction.js',
+  'js/starChartData.js',
+  'js/starChartEngine.js'
+]) {
+  const src = fs.readFileSync(path.join(rootDir, rel), 'utf8');
+  vm.runInNewContext(src, ctx, { filename: rel });
+}
+
+const { MathUtil: M, STARS, Ephemeris: Eph, SightReduction: SR, StarChartData: Data, StarChartEngine: Engine } = ctx.CelNav;
+
+let passed = 0;
+let failed = 0;
+function check(label, cond, detail = '') {
+  if (cond) {
+    passed++;
+    console.log(`  PASS  ${label}${detail ? `  (${detail})` : ''}`);
+  } else {
+    failed++;
+    console.error(`  FAIL  ${label}${detail ? `  (${detail})` : ''}`);
+  }
+}
+function near(label, actual, expected, tol, unit = '') {
+  const err = Math.abs(actual - expected);
+  check(label, Number.isFinite(actual) && err <= tol, `got=${actual.toFixed(5)}${unit}, exp=${expected.toFixed(5)}${unit}, |err|=${err.toFixed(5)}${unit}`);
+}
+
+console.log('\n=== 1. Complete 57 Navigational Stars + Polaris & Figure 4 (2016) Cross-Check ===');
+{
+  check('Total stars in CelNav.STARS === 58 (57 Almanac + Polaris)', STARS.length === 58, `count=${STARS.length}`);
+  const nos = new Set(STARS.map((s) => s.no));
+  let all57Present = nos.has(0);
+  for (let i = 1; i <= 57; i++) if (!nos.has(i)) all57Present = false;
+  check('All star numbers 0..57 present and unique', all57Present && nos.size === 58);
+  check('Pub. 249 Vol. 1 underlined stars count === 41', STARS.filter((s) => s.pub249).length === 41);
+
+  // Benchmark all 57 stars against David Burch Figure 4 (INDEX TO SELECTED STARS, 2016)
+  const FIG4 = [
+    [1,358,29],[2,353,-42],[3,350,57],[4,349,-18],[5,335,-57],[6,328,24],[7,315,-40],[8,314,4],
+    [9,309,50],[10,291,17],[11,281,-8],[12,281,46],[13,278,6],[14,278,29],[15,276,-1],[16,271,7],
+    [17,264,-53],[18,259,-17],[19,255,-29],[20,245,5],[21,243,28],[22,234,-60],[23,223,-44],[24,222,-70],
+    [25,218,-9],[26,208,12],[27,194,62],[28,183,14],[29,176,-18],[30,173,-63],[31,172,-57],[32,166,56],
+    [33,158,-11],[34,153,49],[35,149,-60],[36,148,-36],[37,146,19],[38,140,-61],[39,137,-16],[40,137,74],
+    [41,126,27],[42,112,-26],[43,107,-69],[44,102,-16],[45,96,-37],[46,96,13],[47,91,51],[48,84,-34],
+    [49,81,39],[50,76,-26],[51,62,9],[52,53,-57],[53,50,45],[54,34,10],[55,28,-47],[56,15,-30],[57,14,15]
+  ];
+  const snap2016 = Engine.computeSkySnapshot(2016, 7, 1, 0, 0, 0);
+  let maxShaErr = 0;
+  let maxDecErr = 0;
+  let worstStar = '';
+  for (const [no, fSha, fDec] of FIG4) {
+    const st = snap2016.stars.find((s) => s.no === no);
+    const eSha = Math.abs(M.wrap180(st.sha - fSha));
+    const eDec = Math.abs(st.dec - fDec);
+    if (eSha > maxShaErr) { maxShaErr = eSha; worstStar = st.name; }
+    if (eDec > maxDecErr) maxDecErr = eDec;
+  }
+  check('All 57 stars match Figure 4 (2016) SHA within 0.65°', maxShaErr <= 0.65, `maxShaErr=${maxShaErr.toFixed(2)}° (${worstStar})`);
+  check('All 57 stars match Figure 4 (2016) Dec within 0.65°', maxDecErr <= 0.65, `maxDecErr=${maxDecErr.toFixed(2)}°`);
+}
+
+console.log('\n=== 2. Constellation Stick Figures & Companion Star Integrity ===');
+{
+  const snap = Engine.computeSkySnapshot(2026, 6, 21, 8, 24, 0);
+  const missingNodes = [];
+  let segCount = 0;
+  for (const c of Data.CONSTELLATIONS) {
+    for (const poly of c.lines) {
+      segCount += Math.max(0, poly.length - 1);
+      for (const id of poly) {
+        if (!snap.nodes[id]) missingNodes.push(`${c.name}:${id}`);
+      }
+    }
+  }
+  check('All 50 USNO constellations resolve every node cleanly', missingNodes.length === 0, `segments=${segCount}, missing=${missingNodes.join(',') || 'none'}`);
+  check('All 58 navigational stars have explicit label layout offsets', STARS.every((s) => Array.isArray(Data.NAV_LABEL_LAYOUT[s.no])));
+}
+
+console.log('\n=== 3. Exact Ephemeris Parity with Form 104 / Lunar Distance ===');
+{
+  const [y, mo, d, h, mi, s] = [2026, 6, 21, 8, 24, 15];
+  const snap = Engine.computeSkySnapshot(y, mo, d, h, mi, s);
+
+  const pairs = [
+    ['Sun', 'sun-ll', snap.sun],
+    ['Moon', 'moon-ll', snap.moon],
+    ['Venus', 'venus', snap.planets[0]],
+    ['Mars', 'mars', snap.planets[1]],
+    ['Jupiter', 'jupiter', snap.planets[2]],
+    ['Saturn', 'saturn', snap.planets[3]],
+    ['Sirius', 'star:Sirius', snap.stars.find((x) => x.name === 'Sirius')],
+    ['Elnath', 'star:Elnath', snap.stars.find((x) => x.name === 'Elnath')]
+  ];
+  for (const [lbl, bodyId, scBody] of pairs) {
+    const alm = Eph.getAlmanacData(bodyId, y, mo, d, h, mi, s);
+    near(`${lbl} GHA parity vs getAlmanacData`, scBody.gha, alm.ghaExact, 1e-9, '°');
+    near(`${lbl} Dec parity vs getAlmanacData`, scBody.dec, alm.decExact, 1e-9, '°');
+  }
+}
+
+console.log('\n=== 4. Lunar Phase Geometry, Bright-Limb P.A. & SVG Path Rendering ===');
+{
+  const snapNew  = Engine.computeSkySnapshot(2026, 12,  9, 14, 0, 0);
+  const snapWax  = Engine.computeSkySnapshot(2026,  6, 22, 12, 0, 0);
+  const snapFull = Engine.computeSkySnapshot(2026, 11, 24, 15, 0, 0);
+  const snapWan  = Engine.computeSkySnapshot(2026,  6,  8, 12, 0, 0);
+
+  check('New Moon (2026-12-09) illum < 2%', snapNew.moon.phase.illuminatedPct < 2 && snapNew.moon.phase.phaseName === 'New Moon', `${snapNew.moon.phase.illuminatedPct.toFixed(1)}% ${snapNew.moon.phase.phaseName}`);
+  check('First Quarter (2026-06-22) waxing ~50% & bright limb West (~270°)',
+    snapWax.moon.phase.isWaxing && Math.abs(snapWax.moon.phase.illuminatedPct - 50) < 8 && snapWax.moon.phase.brightLimbPA > 240 && snapWax.moon.phase.brightLimbPA < 310,
+    `${snapWax.moon.phase.illuminatedPct.toFixed(1)}%, PA=${snapWax.moon.phase.brightLimbPA.toFixed(1)}°`);
+  check('Full Moon (2026-11-24) illum > 99%', snapFull.moon.phase.illuminatedPct > 99 && snapFull.moon.phase.phaseName === 'Full Moon', `${snapFull.moon.phase.illuminatedPct.toFixed(1)}%`);
+  check('Last Quarter (2026-06-08) waning ~50% & bright limb East (~90°)',
+    !snapWan.moon.phase.isWaxing && Math.abs(snapWan.moon.phase.illuminatedPct - 50) < 8 && snapWan.moon.phase.brightLimbPA > 45 && snapWan.moon.phase.brightLimbPA < 115,
+    `${snapWan.moon.phase.illuminatedPct.toFixed(1)}%, PA=${snapWan.moon.phase.brightLimbPA.toFixed(1)}°`);
+
+  // Check SVG rendering across all phase angles
+  let svgOk = true;
+  for (const ang of [0, 30, 60, 90, 120, 150, 180]) {
+    const svg = Engine.renderMoonPhaseSvg({ phaseAngleDeg: ang, brightLimbPA: 270, isWaxing: true, phaseName: 'Test', illuminatedPct: 50 }, 40, 'sky');
+    if (svg.includes('NaN') || svg.includes('undefined')) svgOk = false;
+  }
+  check('Moon phase SVG generator has zero NaN/undefined across 0°–180°', svgOk);
+}
+
+console.log('\n=== 5. Planets & Observer Horizon / Zenith Geometry ===');
+{
+  const snap = Engine.computeSkySnapshot(2026, 6, 9, 21, 0, 0, { latDeg: 34.2, lonEastDeg: -128.8 });
+  const venus = snap.planets.find((p) => p.key === 'venus');
+  const jup = snap.planets.find((p) => p.key === 'jupiter');
+  check('Venus–Jupiter 2026-06-09 conjunction separation < 2°', Math.hypot(venus.sha - jup.sha, venus.dec - jup.dec) < 2.0, `ΔSHA=${Math.abs(venus.sha - jup.sha).toFixed(2)}°, ΔDec=${Math.abs(venus.dec - jup.dec).toFixed(2)}°`);
+  check('Venus magnitude in realistic range (-4.8 .. -3.5)', venus.mag < -3.5 && venus.mag > -4.8, `V=${venus.mag.toFixed(2)}`);
+
+  // Zenith check: at zenithSha & zenithDec, Hc must equal 90°!
+  const obs = snap.observer;
+  const zenSol = SR.solvePZX(obs.latDeg, obs.zenithDec, M.wrap360(obs.lhaAries + obs.zenithSha));
+  near('Observer Zenith solves to Hc = 90°', zenSol.hcDeg, 90.0, 1e-6, '°');
+
+  // Every point on observer horizon curve must solve to Hc = 0°!
+  let maxHorErr = 0;
+  for (const pt of obs.horizon) {
+    const sol = SR.solvePZX(obs.latDeg, pt.dec, M.wrap360(obs.lhaAries + pt.sha));
+    maxHorErr = Math.max(maxHorErr, Math.abs(sol.hcDeg));
+  }
+  near('Observer Horizon curve max |Hc| error', maxHorErr, 0, 1e-5, '°');
+}
+
+console.log('\n=== 6. DOM ID Integrity & Static Hygiene Audit ===');
+{
+  const html = fs.readFileSync(path.join(rootDir, 'starchart.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(rootDir, 'js/starChartApp.js'), 'utf8');
+  const idsInHtml = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const idsInJs = [...new Set([...appJs.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]))];
+  const missingIds = idsInJs.filter((id) => !idsInHtml.has(id));
+  check('All static $("...") IDs in starChartApp.js exist in starchart.html', missingIds.length === 0, `${idsInJs.length} IDs checked${missingIds.length ? ', MISSING: ' + missingIds.join(', ') : ''}`);
+
+  // Check Windows monochrome Aries selector (no bare ♈ without FE0E)
+  const bareAriesHtml = /♈(?!&#xFE0E;|\uFE0E)/.test(html);
+  const bareAriesJs = /♈(?!&#xFE0E;|\uFE0E)/.test(appJs);
+  check('Aries symbol uses monochrome U+FE0E selector in starchart.html & starChartApp.js', !bareAriesHtml && !bareAriesJs);
+}
+
+console.log(`\n========================================`);
+console.log(`RESULT: ${passed} passed, ${failed} failed`);
+console.log(`========================================\n`);
+if (failed > 0) process.exit(1);

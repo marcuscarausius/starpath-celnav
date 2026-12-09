@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Navigational Star Chart — Interactive USNO 57 Stars &amp; Live Ephemeris</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="starchart.css" />
+</head>
+<body>
+  <!-- ═══════════════════════════ TOP ADMIRALTY HEADER ═══════════════════════════ -->
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="brand-stars" viewBox="0 0 110 26" aria-hidden="true">
+          <g fill="#d9b061">
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(0,-6) scale(0.85)" />
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(22,-13) scale(0.92)" />
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(46,-17) scale(1.0)" />
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(71,-13) scale(0.92)" />
+            <polygon points="10,19 11.4,22.2 14.8,22.5 12.2,24.7 13,28 10,26.2 7,28 7.8,24.7 5.2,22.5 8.6,22.2" transform="translate(92,-6) scale(0.85)" />
+          </g>
+        </svg>
+        <div>
+          <h1>Celestial Navigation · Interactive Navigational Star Chart</h1>
+          <p class="subtitle">USNO 57 Selected Stars &amp; Polaris — live Sun, Moon phase &amp; navigational planets powered by the shared Ephemeris engine</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a href="index.html" class="btn-ghost btn-nav-link" title="Switch to Form 104 Sight Reduction Lab">Form 104</a>
+        <a href="lunar.html" class="btn-ghost btn-nav-link" title="Switch to Stark Lunar Distance Lab">Lunar Distance</a>
+        <div class="text-size-ctrl" role="group" aria-label="Text size">
+          <button type="button" class="btn-ghost btn-sz" id="btn-font-dec" title="Decrease text size">A−</button>
+          <button type="button" class="btn-ghost btn-sz" id="btn-font-reset" title="Reset text size">100%</button>
+          <button type="button" class="btn-ghost btn-sz" id="btn-font-inc" title="Increase text size">A+</button>
+        </div>
+        <button type="button" class="btn-ghost" id="btn-print" title="Print Star Chart">Print Chart</button>
+      </div>
+    </div>
+
+    <!-- Astronomical Epoch / Showcase Presets -->
+    <div class="preset-bar">
+      <div class="preset-inner">
+        <span class="preset-label">Sky Epochs:</span>
+        <div id="preset-buttons" class="preset-buttons"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════ DATE / TIME & LAYER RIBBON ═══════════════════════════ -->
+  <section class="control-ribbon no-print" aria-label="Date, time, and chart display controls">
+    <div class="control-inner sc-ctrl-inner">
+      <!-- Date & Time UTC -->
+      <div class="ctrl-group sc-datetime-group">
+        <span class="ctrl-title">UTC Date &amp; Time</span>
+        <div class="sc-dt-inputs">
+          <input type="date" id="in-date" aria-label="UTC Date" />
+          <input type="time" id="in-time" step="1" aria-label="UTC Time" />
+          <button type="button" id="btn-now" class="sc-mini-btn sc-btn-accent" title="Set to current live UTC clock">Now</button>
+        </div>
+        <div class="sc-step-bar" role="group" aria-label="Step date and time">
+          <button type="button" class="sc-mini-btn" data-step-min="-43200" title="Back 30 days">−1mo</button>
+          <button type="button" class="sc-mini-btn" data-step-min="-1440" title="Back 1 day">−1d</button>
+          <button type="button" class="sc-mini-btn" data-step-min="-60" title="Back 1 hour">−1h</button>
+          <button type="button" class="sc-mini-btn" data-step-min="60" title="Forward 1 hour">+1h</button>
+          <button type="button" class="sc-mini-btn" data-step-min="1440" title="Forward 1 day">+1d</button>
+          <button type="button" class="sc-mini-btn" data-step-min="43200" title="Forward 30 days">+1mo</button>
+          <button type="button" id="btn-play" class="sc-mini-btn sc-btn-play" title="Animate sky forward in time to watch lunar phase & planetary motion">▶ Play</button>
+          <select id="sel-play-rate" class="sc-rate-sel" title="Animation speed" aria-label="Animation speed">
+            <option value="360">6h / step</option>
+            <option value="1440" selected>1d / step</option>
+            <option value="4320">3d / step</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Layers -->
+      <div class="ctrl-group ctrl-checks">
+        <span class="ctrl-title">Layers</span>
+        <label class="chk-pill" title="Show Sun, Moon (with live phase), Venus, Mars, Jupiter, and Saturn">
+          <input type="checkbox" id="opt-solarsys" checked />
+          <span>Sun, Moon &amp; Planets</span>
+        </label>
+        <label class="chk-pill" title="Show USNO dashed constellation stick figures and constellation names">
+          <input type="checkbox" id="opt-constellations" checked />
+          <span>Constellations</span>
+        </label>
+        <label class="chk-pill" title="Show dashed ecliptic curve for true obliquity of date">
+          <input type="checkbox" id="opt-ecliptic" checked />
+          <span>Ecliptic</span>
+        </label>
+        <label class="chk-pill" title="Underline the 41 stars included in Pub. 249 Vol. 1 (Selected Stars)">
+          <input type="checkbox" id="opt-pub249" checked />
+          <span>Pub. 249 Underlines</span>
+        </label>
+        <label class="chk-pill" title="Show the Greenwich Meridian (GHA = 0°, where SHA = 360° − GHA Aries)">
+          <input type="checkbox" id="opt-meridian" />
+          <span>GHA 0° Line</span>
+        </label>
+        <label class="chk-pill" title="Overlay observer Zenith, local meridian, horizon curve (Hc = 0°), and live Hc/Zn">
+          <input type="checkbox" id="opt-observer" />
+          <span>Observer Horizon</span>
+        </label>
+      </div>
+
+      <!-- Chart Plate Theme -->
+      <div class="ctrl-group">
+        <span class="ctrl-title">Chart Style</span>
+        <div class="seg-toggle" role="group" aria-label="Chart visual theme">
+          <button type="button" id="theme-paper" class="seg-btn active" title="Authentic USNO archival paper & black ink plate">USNO Paper</button>
+          <button type="button" id="theme-night" class="seg-btn" title="Dark bridge night-vision sky plate">Night Sky</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Optional Observer Lat / Lon bar (revealed when Observer Horizon is checked) -->
+    <div id="observer-bar" class="sc-observer-bar" hidden>
+      <div class="control-inner sc-obs-inner">
+        <span class="ctrl-title">Observer DR Position (for Horizon Curve, Zenith &amp; Live H<sub>c</sub> / Z<sub>n</sub>)</span>
+        <div class="sc-obs-inputs">
+          <label>Lat
+            <input type="number" id="in-obs-lat" step="0.1" min="-89.5" max="89.5" value="34.2" />°
+            <select id="in-obs-lat-hemi" aria-label="Latitude hemisphere"><option value="N" selected>N</option><option value="S">S</option></select>
+          </label>
+          <label>Lon
+            <input type="number" id="in-obs-lon" step="0.1" min="0" max="180" value="128.8" />°
+            <select id="in-obs-lon-hemi" aria-label="Longitude hemisphere"><option value="W" selected>W</option><option value="E">E</option></select>
+          </label>
+          <span id="obs-readout" class="sc-obs-readout"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════ MAIN WORKSPACE ═══════════════════════════ -->
+  <main class="sc-main">
+    <!-- Interactive Chart Toolbar (Zoom, Region Jump, Live Cursor Coords) -->
+    <div class="sc-toolbar no-print">
+      <div class="sc-zoom-group">
+        <div class="sc-zoom-btns" role="group" aria-label="Chart zoom">
+          <button type="button" id="btn-zoom-out" class="sc-tbtn" title="Zoom out (−)">−</button>
+          <span id="zoom-readout" class="sc-zoom-val" title="Current zoom magnification">1.0×</span>
+          <button type="button" id="btn-zoom-in" class="sc-tbtn" title="Zoom in (+)">+</button>
+          <button type="button" id="btn-zoom-reset" class="sc-tbtn" title="Reset view to full sky (0°–360° SHA)">Reset 1×</button>
+        </div>
+        <div class="sc-region-pills" id="region-pills" aria-label="Quick sky regions"></div>
+      </div>
+      <div class="sc-cursor-hud">
+        <span id="cursor-coords" class="sc-cursor-coords">Hover chart for SHA · RA · Dec</span>
+        <span class="sc-hint">Wheel to zoom · Drag to pan · Click any star or body</span>
+      </div>
+    </div>
+
+    <!-- ═══ AUTHENTIC USNO NAVIGATIONAL STAR CHART PLATE ═══ -->
+    <section id="chart-plate" class="sc-plate theme-paper" aria-label="Interactive USNO Navigational Star Chart">
+      <header class="sc-plate-header">
+        <div class="sc-plate-meta-left">
+          <span id="plate-utc-stamp" class="sc-stamp"></span>
+          <span id="plate-aries-stamp" class="sc-stamp sc-stamp-muted"></span>
+        </div>
+        <h2 class="sc-plate-title">NAVIGATIONAL STAR CHART</h2>
+        <div class="sc-plate-meta-right">
+          <span>After U.S. Naval Observatory / Astronomical Applications Dept.</span>
+        </div>
+      </header>
+
+      <div id="chart-viewport" class="sc-viewport">
+        <svg id="star-chart-svg" class="sc-svg" viewBox="0 0 1560 956" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Interactive Navigational Star Chart showing all 57 navigational stars, Polaris, constellations, ecliptic, Sun, Moon phase, and four navigational planets">
+          <defs>
+            <!-- Clip path for the inner sky area: x=64..1504 (W=1440), y=40..868 (H=828) -->
+            <clipPath id="sky-clip">
+              <rect x="64" y="40" width="1440" height="828" />
+            </clipPath>
+
+            <!-- Authentic USNO 5-tier magnitude glyphs centered at (0,0) -->
+            <!-- 1st magnitude: bold 8-point starburst with hollow white center -->
+            <g id="sym-mag1">
+              <polygon class="star-fill" points="0,-7.6 1.4,-3.4 5.4,-5.4 3.4,-1.4 7.6,0 3.4,1.4 5.4,5.4 1.4,3.4 0,7.6 -1.4,3.4 -5.4,5.4 -3.4,1.4 -7.6,0 -3.4,-1.4 -5.4,-5.4 -1.4,-3.4" />
+              <circle cx="0" cy="0" r="2.2" class="star-hole" />
+            </g>
+            <!-- 2nd magnitude: solid 8-point starburst -->
+            <g id="sym-mag2">
+              <polygon class="star-fill" points="0,-5.7 1.1,-2.5 4.0,-4.0 2.5,-1.1 5.7,0 2.5,1.1 4.0,4.0 1.1,2.5 0,5.7 -1.1,2.5 -4.0,4.0 -2.5,1.1 -5.7,0 -2.5,-1.1 -4.0,-4.0 -1.1,-2.5" />
+            </g>
+            <!-- 3rd magnitude: iconic USNO concave 3-pointed tri-star (Y-star) -->
+            <g id="sym-mag3">
+              <path class="star-fill" d="M 0,4.4 Q -0.9,0.8 -3.9,-2.3 Q -0.7,-1.0 0,-1.0 Q 0.7,-1.0 3.9,-2.3 Q 0.9,0.8 0,4.4 Z" />
+            </g>
+            <!-- 4th magnitude: small crisp x -->
+            <g id="sym-mag4">
+              <path class="star-stroke-x" d="M -2.3,-2.3 L 2.3,2.3 M 2.3,-2.3 L -2.3,2.3" />
+            </g>
+            <!-- 5th magnitude: small crisp dot -->
+            <g id="sym-mag5">
+              <circle cx="0" cy="0" r="1.45" class="star-fill" />
+            </g>
+
+            <!-- Sun symbol (radiant golden disk) -->
+            <g id="sym-sun">
+              <circle cx="0" cy="0" r="13.5" class="sun-glow" />
+              <g class="sun-rays">
+                <line x1="0" y1="-12.5" x2="0" y2="-8.6" />
+                <line x1="0" y1="8.6" x2="0" y2="12.5" />
+                <line x1="-12.5" y1="0" x2="-8.6" y2="0" />
+                <line x1="8.6" y1="0" x2="12.5" y2="0" />
+                <line x1="-8.8" y1="-8.8" x2="-6.1" y2="-6.1" />
+                <line x1="6.1" y1="6.1" x2="8.8" y2="8.8" />
+                <line x1="8.8" y1="-8.8" x2="6.1" y2="-6.1" />
+                <line x1="-6.1" y1="6.1" x2="-8.8" y2="8.8" />
+              </g>
+              <circle cx="0" cy="0" r="7.2" class="sun-disc" />
+              <circle cx="0" cy="0" r="1.6" class="sun-core" />
+            </g>
+          </defs>
+
+          <!-- Outer plate border rectangle (matches USNO outer margin rule) -->
+          <rect x="6" y="4" width="1548" height="946" class="plate-outer-frame" />
+
+          <!-- Sky background rectangle -->
+          <rect x="64" y="40" width="1440" height="828" class="sky-bg" />
+
+          <!-- Clipped Dynamic Sky World (panned & zoomed cleanly via camera transform) -->
+          <g clip-path="url(#sky-clip)">
+            <g id="sky-world">
+              <g id="layer-grid"></g>
+              <g id="layer-observer"></g>
+              <g id="layer-meridian"></g>
+              <g id="layer-ecliptic"></g>
+              <g id="layer-constellations"></g>
+              <g id="layer-companions"></g>
+              <g id="layer-stars"></g>
+              <g id="layer-solarsys"></g>
+              <g id="layer-selection"></g>
+            </g>
+          </g>
+
+          <!-- Crisp inner chart border rectangle (always stays sharp on top of clipped sky) -->
+          <rect x="64" y="40" width="1440" height="828" class="sky-inner-frame" />
+
+          <!-- Dynamic viewport-synchronized SHA & Dec edge ticks & degree labels -->
+          <g id="layer-rulers"></g>
+
+          <!-- Static USNO Plate Marginalia (Axes Titles, RA Formula, Scale of Magnitudes) -->
+          <g class="plate-marginalia">
+            <text x="19" y="454" transform="rotate(-90 19 454)" text-anchor="middle" class="axis-title">DECLINATION</text>
+            <text x="784" y="925" text-anchor="middle" class="axis-title">SIDEREAL HOUR ANGLE</text>
+            <text x="330" y="925" text-anchor="middle" class="ra-formula">RA<tspan dy="-4" font-size="10">h</tspan><tspan dy="4"> = (360° − SHA) / 15°</tspan></text>
+
+            <!-- Bottom-right USNO Scale of magnitudes legend -->
+            <g transform="translate(1070, 921)" class="mag-legend">
+              <text x="0" y="4" class="mag-leg-title">Scale of magnitudes:</text>
+              <g transform="translate(132, 0)"><use href="#sym-mag1" /><text x="11" y="4" class="mag-leg-lbl">1st.</text></g>
+              <g transform="translate(184, 0)"><use href="#sym-mag2" /><text x="10" y="4" class="mag-leg-lbl">2nd.</text></g>
+              <g transform="translate(236, 0)"><use href="#sym-mag3" /><text x="9" y="4" class="mag-leg-lbl">3rd.</text></g>
+              <g transform="translate(282, 0)"><use href="#sym-mag4" /><text x="8" y="4" class="mag-leg-lbl">4th.</text></g>
+              <g transform="translate(325, 0)"><use href="#sym-mag5" /><text x="7" y="4" class="mag-leg-lbl">5th.</text></g>
+            </g>
+
+            <!-- Compact Pub. 249 underline note in bottom-left margin -->
+            <text x="68" y="925" class="pub249-note"><tspan text-decoration="underline">Underlined</tspan> = Pub. 249 Vol. 1</text>
+          </g>
+        </svg>
+
+        <!-- Floating Hover Tooltip -->
+        <div id="chart-tooltip" class="sc-tooltip" hidden></div>
+      </div>
+    </section>
+
+    <!-- ═══ LIVE SOLAR SYSTEM EPHEMERIS STRIP (Sun, Moon w/ Phase, 4 Navigational Planets) ═══ -->
+    <section class="sc-panel" aria-label="Live Solar System positions">
+      <header class="sc-panel-head">
+        <div>
+          <h3>Solar System Bodies on Chart <span class="sc-badge-sub" id="ss-utc-sub"></span></h3>
+          <p class="sc-panel-desc">Computed via the exact <code>CelNav.Ephemeris</code> engine used in <a href="index.html">Form 104</a> and <a href="lunar.html">Lunar Distance</a>. Click any card to pan &amp; zoom directly to that body.</p>
+        </div>
+        <div class="sc-aries-pill" id="ss-aries-pill"></div>
+      </header>
+      <div id="solar-system-cards" class="sc-ss-grid"></div>
+    </section>
+
+    <!-- ═══ SELECTED BODY INSPECTOR + FIGURE 4 SELECTED STARS INDEX ═══ -->
+    <section class="sc-lower-grid">
+      <!-- Left/Top: Selected Body Inspector -->
+      <article class="sc-panel sc-inspector-panel" aria-label="Selected celestial body inspector">
+        <header class="sc-panel-head">
+          <div>
+            <h3>Selected Body Inspector</h3>
+            <p class="sc-panel-desc">Click any star, Sun, Moon, or planet on the chart or table below.</p>
+          </div>
+          <button type="button" id="btn-center-selected" class="sc-tbtn" title="Pan and zoom chart to the currently selected body">Center on Chart</button>
+        </header>
+        <div id="body-inspector" class="sc-inspector-body"></div>
+      </article>
+
+      <!-- Right/Main: Interactive Figure 4 — Index to Selected Stars (All 57 + Polaris) -->
+      <article class="sc-panel sc-index-panel" aria-label="Index to Selected Stars">
+        <header class="sc-panel-head sc-index-head">
+          <div>
+            <h3>Index to Selected Stars (57 Navigational Stars + Polaris)</h3>
+            <p class="sc-panel-desc">Modeled on Nautical Almanac Figure 4 with live precessed <strong>SHA</strong>, <strong>Dec</strong>, and <strong>GHA</strong> for the chosen UTC date. Click any star to locate it on the chart.</p>
+          </div>
+          <div class="sc-index-controls no-print">
+            <input type="search" id="in-star-search" class="sc-search" placeholder="Search star, #, Bayer, constellation…" aria-label="Search navigational stars" />
+            <select id="sel-star-filter" class="sc-sel" aria-label="Filter stars">
+              <option value="all">All 57 + Polaris</option>
+              <option value="pub249">Pub. 249 Underlined (41)</option>
+              <option value="mag1">1st Magnitude (&lt; 1.5)</option>
+              <option value="north">Northern Sky (Dec ≥ 0°)</option>
+              <option value="south">Southern Sky (Dec &lt; 0°)</option>
+            </select>
+            <select id="sel-star-sort" class="sc-sel" aria-label="Sort stars">
+              <option value="no">Sort: No. (1–57)</option>
+              <option value="name">Sort: Name (A–Z)</option>
+              <option value="mag">Sort: Brightness (Mag)</option>
+              <option value="sha">Sort: SHA (0°–360°)</option>
+              <option value="dec">Sort: Dec (N → S)</option>
+            </select>
+          </div>
+        </header>
+        <div class="sc-table-wrap">
+          <table class="sc-star-table" id="star-index-table">
+            <thead>
+              <tr>
+                <th class="num-col">No</th>
+                <th>Name</th>
+                <th>Bayer</th>
+                <th>Constellation</th>
+                <th class="num-col">Mag</th>
+                <th class="num-col">SHA</th>
+                <th class="num-col">RA</th>
+                <th class="num-col">Dec</th>
+                <th class="num-col">GHA (UTC)</th>
+                <th class="num-col obs-col" hidden>H<sub>c</sub> / Z<sub>n</sub></th>
+              </tr>
+            </thead>
+            <tbody id="star-index-tbody"></tbody>
+          </table>
+        </div>
+        <p class="sc-footnote"><sup>*</sup> Betelgeuse is a semiregular variable star (Nautical Almanac magnitude range 0.1–1.2). Underlined star names indicate inclusion in Pub. 249 Vol. 1 (Selected Stars). Coordinates reflect full proper motion, IAU 1976 precession, nutation, and annual aberration at the selected UTC date.</p>
+      </article>
+    </section>
+  </main>
+
+  <!-- Classic IIFE scripts in exact load order (works offline via file:// with zero build step) -->
+  <script defer src="js/mathUtils.js"></script>
+  <script defer src="js/stars.js"></script>
+  <script defer src="js/ephemeris.js"></script>
+  <script defer src="js/sightReduction.js"></script>
+  <script defer src="js/starChartData.js"></script>
+  <script defer src="js/starChartEngine.js"></script>
+  <script defer src="js/starChartApp.js"></script>
+</body>
+</html>

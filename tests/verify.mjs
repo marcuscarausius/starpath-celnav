@@ -149,7 +149,8 @@ console.log('\n=== 6. PZX Triangle, Zn Rules & Pub. 229 Bessel DSD ===');
 
 console.log('\n=== 7. Star Catalog Sanity & Precession ===');
 {
-  check('Star catalog count', STARS.length, 33, 0);
+  check('Star catalog count (57 Almanac + Polaris)', STARS.length, 58, 0);
+  check('Pub. 249 Vol. 1 underlined star count', STARS.filter((s) => s.pub249).length, 41, 0);
   const jde2026 = Eph.julianDate(2026, 6, 15, 0, 0, 0);
   const polaris = Eph.starPosition(STARS.find((s) => s.name === 'Polaris'), jde2026);
   check('Polaris Dec in 2026 (~89°22.4′)', polaris.dec, 89.37, 0.04, '°');

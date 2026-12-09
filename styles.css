@@ -127,6 +127,7 @@ body.is-compact .f104-bottom-grid { margin-top: 0.85rem; }
   transition: background 0.15s, border-color 0.15s;
 }
 .btn-ghost:hover { background: rgba(217, 176, 97, 0.28); border-color: #f0cf84; }
+.btn-nav-link { text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; }
 
 .preset-bar { background: rgba(0, 0, 0, 0.25); border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .preset-inner {
