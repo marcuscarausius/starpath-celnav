@@ -95,11 +95,11 @@
           <span>Pub. 249 Underlines</span>
         </label>
         <label class="chk-pill" title="Show the Greenwich Meridian (GHA = 0°, where SHA = 360° − GHA Aries)">
-          <input type="checkbox" id="opt-meridian" />
+          <input type="checkbox" id="opt-meridian" checked />
           <span>GHA 0° Line</span>
         </label>
         <label class="chk-pill" title="Overlay observer Zenith, local meridian, horizon curve (Hc = 0°), and live Hc/Zn">
-          <input type="checkbox" id="opt-observer" />
+          <input type="checkbox" id="opt-observer" checked />
           <span>Observer Horizon</span>
         </label>
       </div>
@@ -114,17 +114,17 @@
       </div>
     </div>
 
-    <!-- Optional Observer Lat / Lon bar (revealed when Observer Horizon is checked) -->
-    <div id="observer-bar" class="sc-observer-bar" hidden>
+    <!-- Observer Lat / Lon bar (default: St. Thomas, US Virgin Islands) -->
+    <div id="observer-bar" class="sc-observer-bar">
       <div class="control-inner sc-obs-inner">
-        <span class="ctrl-title">Observer DR Position (for Horizon Curve, Zenith &amp; Live H<sub>c</sub> / Z<sub>n</sub>)</span>
+        <span class="ctrl-title">Observer DR Position · St. Thomas, USVI (Horizon Curve, Zenith &amp; Live H<sub>c</sub> / Z<sub>n</sub>)</span>
         <div class="sc-obs-inputs">
           <label>Lat
-            <input type="number" id="in-obs-lat" step="0.1" min="-89.5" max="89.5" value="34.2" />°
+            <input type="number" id="in-obs-lat" step="0.1" min="-89.5" max="89.5" value="18.3" />°
             <select id="in-obs-lat-hemi" aria-label="Latitude hemisphere"><option value="N" selected>N</option><option value="S">S</option></select>
           </label>
           <label>Lon
-            <input type="number" id="in-obs-lon" step="0.1" min="0" max="180" value="128.8" />°
+            <input type="number" id="in-obs-lon" step="0.1" min="0" max="180" value="64.9" />°
             <select id="in-obs-lon-hemi" aria-label="Longitude hemisphere"><option value="W" selected>W</option><option value="E">E</option></select>
           </label>
           <span id="obs-readout" class="sc-obs-readout"></span>
@@ -135,20 +135,39 @@
 
   <!-- ═══════════════════════════ MAIN WORKSPACE ═══════════════════════════ -->
   <main class="sc-main">
-    <!-- Interactive Chart Toolbar (Zoom, Region Jump, Live Cursor Coords) -->
+    <!-- Interactive Chart Toolbar (Zoom, Region Jump, Circular Rotation, Live Cursor Coords) -->
     <div class="sc-toolbar no-print">
-      <div class="sc-zoom-group">
-        <div class="sc-zoom-btns" role="group" aria-label="Chart zoom">
-          <button type="button" id="btn-zoom-out" class="sc-tbtn" title="Zoom out (−)">−</button>
-          <span id="zoom-readout" class="sc-zoom-val" title="Current zoom magnification">1.0×</span>
-          <button type="button" id="btn-zoom-in" class="sc-tbtn" title="Zoom in (+)">+</button>
-          <button type="button" id="btn-zoom-reset" class="sc-tbtn" title="Reset view to full sky (0°–360° SHA)">Reset 1×</button>
+      <div class="sc-toolbar-row">
+        <div class="sc-zoom-group">
+          <div class="sc-zoom-btns" role="group" aria-label="Chart zoom">
+            <button type="button" id="btn-zoom-out" class="sc-tbtn" title="Zoom out (−)">−</button>
+            <span id="zoom-readout" class="sc-zoom-val" title="Current zoom magnification">1.0×</span>
+            <button type="button" id="btn-zoom-in" class="sc-tbtn" title="Zoom in (+)">+</button>
+            <button type="button" id="btn-zoom-reset" class="sc-tbtn" title="Reset zoom to 1.0× (keeps current horizontal rotation)">Reset 1×</button>
+          </div>
+          <div class="sc-region-pills" id="region-pills" aria-label="Quick sky regions"></div>
         </div>
-        <div class="sc-region-pills" id="region-pills" aria-label="Quick sky regions"></div>
+        <div class="sc-cursor-hud">
+          <span id="cursor-coords" class="sc-cursor-coords">Hover chart for SHA · RA · Dec</span>
+          <span class="sc-hint">Wheel to zoom · Drag to pan or spin sky</span>
+        </div>
       </div>
-      <div class="sc-cursor-hud">
-        <span id="cursor-coords" class="sc-cursor-coords">Hover chart for SHA · RA · Dec</span>
-        <span class="sc-hint">Wheel to zoom · Drag to pan · Click any star or body</span>
+
+      <div class="sc-toolbar-row sc-rotate-row" role="group" aria-label="Circular horizontal sky rotation">
+        <span class="ctrl-title">Rotate Sky (Center SHA)</span>
+        <div class="sc-rot-ctrl">
+          <button type="button" id="btn-rot-dec" class="sc-tbtn" title="Decrease center SHA by 30° (rotates sky rightward)">◀ −30°</button>
+          <input type="range" id="in-center-sha" class="sc-rot-slider" min="0" max="360" step="1" value="180" aria-label="Center SHA angle in degrees" />
+          <span id="center-sha-readout" class="sc-rot-val" title="Current SHA centered horizontally on the chart">180°</span>
+          <button type="button" id="btn-rot-inc" class="sc-tbtn" title="Increase center SHA by 30° (rotates sky leftward)">+30° ▶</button>
+        </div>
+        <div class="sc-rot-actions">
+          <button type="button" id="btn-center-moon" class="sc-region-btn rot-moon" title="Circularly rotate chart horizontally so the Moon is centered with surrounding candidate lunar-sight stars">☾ Center Moon</button>
+          <button type="button" id="btn-center-zenith" class="sc-region-btn rot-zenith" title="Circularly rotate chart horizontally so your Observer Horizon arch is centered unbroken">⊕ Center Horizon</button>
+          <button type="button" id="btn-center-sun" class="sc-region-btn body-jump" title="Circularly rotate chart horizontally so the Sun is centered">☉ Center Sun</button>
+          <button type="button" id="btn-center-usno" class="sc-region-btn" title="Restore standard USNO 0°–360° layout (Center SHA 180°)">USNO 180°</button>
+        </div>
+        <span id="center-sha-span" class="sc-rot-span" title="Visible horizontal SHA span of the full 360° plate">Span: 0° → 360°</span>
       </div>
     </div>
 

@@ -167,6 +167,35 @@
   }
 
   /**
+   * Sample the Ecliptic curve monotonically across u = 0..360° from any left-edge SHA,
+   * so circular horizontal chart rotation produces a continuous unbroken polyline.
+   */
+  function computeEclipticCurve(epsDeg, leftSha = 0, stepDeg = 2) {
+    const pts = [];
+    for (let u = 0; u <= 360; u += stepDeg) {
+      const sha = wrap360(leftSha + u);
+      const dec = atan2D(-tanD(epsDeg) * sinD(sha), 1);
+      pts.push({ u, sha, dec });
+    }
+    return pts;
+  }
+
+  /**
+   * Sample the Observer Horizon curve (Hc = 0°) monotonically across u = 0..360° from any left-edge SHA.
+   */
+  function computeHorizonCurve(latDeg, lhaAries, leftSha = 0, stepDeg = 2) {
+    const pts = [];
+    if (Math.abs(latDeg) <= 0.15) return pts;
+    for (let u = 0; u <= 360; u += stepDeg) {
+      const sha = wrap360(leftSha + u);
+      const lha = wrap360(lhaAries + sha);
+      const dec = atan2D(-cosD(latDeg) * cosD(lha), sinD(latDeg));
+      pts.push({ u, sha, dec });
+    }
+    return pts;
+  }
+
+  /**
    * Compute a complete astronomical sky snapshot for a UTC date/time using CelNav.Ephemeris.
    */
   function computeSkySnapshot(utcYear, utcMonth, utcDay, utcH = 0, utcM = 0, utcS = 0, observer = null) {
@@ -295,11 +324,7 @@
     for (const [k, cObj] of Object.entries(companions)) nodes[k] = cObj;
 
     // 6. Ecliptic polyline for true obliquity of date: tan(dec) = tan(eps) * sin(RA) = -tan(eps) * sin(SHA)
-    const ecliptic = [];
-    for (let sha = 0; sha <= 360; sha += 2) {
-      const dec = atan2D(-tanD(eps) * sinD(sha), 1);
-      ecliptic.push({ sha, dec });
-    }
+    const ecliptic = computeEclipticCurve(eps, 0, 2);
 
     // 7. Greenwich Meridian SHA (where GHA = 0° => SHA = wrap360(-GHA Aries))
     const greenwichMeridianSha = wrap360(-ghaAries);
@@ -311,14 +336,7 @@
       const lonE = observer.lonEastDeg;
       const lhaAries = wrap360(ghaAries + lonE);
       const zenithSha = wrap360(-lhaAries);
-      const horizon = [];
-      if (Math.abs(lat) > 0.15) {
-        for (let sha = 0; sha <= 360; sha += 2) {
-          const lha = wrap360(lhaAries + sha);
-          const dec = atan2D(-cosD(lat) * cosD(lha), sinD(lat));
-          horizon.push({ sha, dec });
-        }
-      }
+      const horizon = computeHorizonCurve(lat, lhaAries, 0, 2);
       const addAltAz = (b) => {
         if (!SR) return;
         const lha = wrap360(lhaAries + b.sha);
@@ -371,6 +389,8 @@
     computeSolarElongation,
     buildMoonLitPath,
     renderMoonPhaseSvg,
+    computeEclipticCurve,
+    computeHorizonCurve,
     computeSkySnapshot
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

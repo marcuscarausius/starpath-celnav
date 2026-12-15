@@ -174,6 +174,18 @@ console.log('\n=== 5. Planets & Observer Horizon / Zenith Geometry ===');
     maxHorErr = Math.max(maxHorErr, Math.abs(sol.hcDeg));
   }
   near('Observer Horizon curve max |Hc| error', maxHorErr, 0, 1e-5, '°');
+
+  // Circular horizontal rotation curves (e.g., centering Moon at SHA 17° => leftSha = 197°)
+  const rotEcl = Engine.computeEclipticCurve(snap.obliquityDeg, 197, 2);
+  const rotHor = Engine.computeHorizonCurve(obs.latDeg, obs.lhaAries, 197, 2);
+  check('Rotated Ecliptic curve monotonic u=0..360 (181 pts)', rotEcl.length === 181 && rotEcl[0].u === 0 && rotEcl[180].u === 360);
+  check('Rotated Ecliptic endpoints wrap seamlessly (dec[0] == dec[360])', Math.abs(rotEcl[0].dec - rotEcl[180].dec) < 1e-9);
+  let maxRotHorErr = 0;
+  for (const pt of rotHor) {
+    const sol = SR.solvePZX(obs.latDeg, pt.dec, M.wrap360(obs.lhaAries + pt.sha));
+    maxRotHorErr = Math.max(maxRotHorErr, Math.abs(sol.hcDeg));
+  }
+  near('Rotated Observer Horizon curve (leftSha=197°) max |Hc| error', maxRotHorErr, 0, 1e-5, '°');
 }
 
 console.log('\n=== 6. DOM ID Integrity & Static Hygiene Audit ===');

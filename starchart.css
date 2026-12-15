@@ -148,15 +148,90 @@
 /* ── INTERACTIVE CHART TOOLBAR ─────────────────────────────────────────────── */
 .sc-toolbar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.7rem;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 0.42rem;
   background: var(--paper);
   border: 1.5px solid #c3b69b;
   border-radius: 7px;
-  padding: 0.42rem 0.75rem;
+  padding: 0.46rem 0.75rem;
   box-shadow: 0 2px 6px rgba(16, 36, 55, 0.06);
+}
+
+.sc-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.sc-rotate-row {
+  border-top: 1px dashed #d6cab2;
+  padding-top: 0.42rem;
+  justify-content: flex-start;
+  gap: 0.55rem 0.7rem;
+}
+
+.sc-rot-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  background: #f6f0e2;
+  border: 1.2px solid #c5b89e;
+  border-radius: 6px;
+  padding: 0.16rem 0.34rem;
+}
+.sc-rot-ctrl .sc-tbtn {
+  padding: 0.18rem 0.46rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+.sc-rot-slider {
+  width: 10.5rem;
+  accent-color: var(--navy);
+  cursor: pointer;
+  margin: 0 0.1rem;
+}
+.sc-rot-val {
+  min-width: 3.1rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--navy);
+  background: #fffdf8;
+  border: 1px solid #cbbda2;
+  border-radius: 4px;
+  padding: 0.1rem 0.3rem;
+}
+
+.sc-rot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  flex-wrap: wrap;
+}
+.sc-region-btn.rot-moon {
+  background: #e5eff8;
+  border-color: #2c5b84;
+  color: #103250;
+  font-weight: 700;
+}
+.sc-region-btn.rot-moon:hover { background: #d0e3f4; }
+.sc-region-btn.rot-zenith {
+  background: #f6e7f0;
+  border-color: #8a2c5a;
+  color: #5e193b;
+  font-weight: 700;
+}
+.sc-region-btn.rot-zenith:hover { background: #ebd2e2; }
+
+.sc-rot-span {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-muted);
 }
 
 .sc-zoom-group {

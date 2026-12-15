@@ -34,10 +34,12 @@
   const MIN_ZOOM = 1.0;
   const MAX_ZOOM = 12.0;
 
-  const shaToX = (sha) => M.wrap360(sha) * PX_PER_SHA;
-  const shaToXExact = (sha) => sha * PX_PER_SHA; // preserves exact 360° right edge without wrapping to 0°
+  const getLeftSha = () => M.wrap360(state.centerSha - 180);
+  const shaToOffset = (sha) => M.wrap360(sha - getLeftSha());
+  const shaToX = (sha) => shaToOffset(sha) * PX_PER_SHA;
+  const offsetToX = (u) => u * PX_PER_SHA; // exact [0..360] -> [0..WORLD_W] without wrapping 360 back to 0
   const decToY = (dec) => (90 - dec) * PX_PER_DEC;
-  const xToSha = (x) => x / PX_PER_SHA;
+  const xToSha = (x) => M.wrap360(getLeftSha() + x / PX_PER_SHA);
   const yToDec = (y) => 90 - y / PX_PER_DEC;
 
   // Astronomical Epoch Presets
@@ -59,11 +61,11 @@
     showConstellations: true,
     showEcliptic: true,
     showPub249: true,
-    showMeridian: false,
-    showObserver: false,
-    obsLatDeg: 34.2,
+    showMeridian: true,
+    showObserver: true,
+    obsLatDeg: 18.3,
     obsLatHemi: 'N',
-    obsLonDeg: 128.8,
+    obsLonDeg: 64.9,
     obsLonHemi: 'W',
     theme: 'paper', // 'paper' | 'night'
     selectedId: 'moon',
@@ -73,7 +75,8 @@
     isPlaying: false,
     playStepMin: 1440,
     playTimer: null,
-    // Viewport camera in world coordinates
+    // Viewport camera in world coordinates & horizontal circular rotation
+    centerSha: 180,
     cam: { zoom: 1.0, cx: WORLD_W / 2, cy: WORLD_H / 2 },
     activeRegion: 'full',
     fontScale: 100
@@ -82,12 +85,14 @@
   let snapshot = null;
   let lastGridBucket = -1;
   let animRafId = null;
+  let rotDragRafId = null;
 
-  // Pointer tracking for smooth drag pan & pinch zoom
+  // Pointer tracking for smooth drag pan, circular sky spin & pinch zoom
   const activePointers = new Map();
   let dragMoved = false;
   let dragStartScreen = null;
   let dragStartCam = null;
+  let dragStartCenterSha = 180;
   let pinchStartDist = 0;
   let pinchStartZoom = 1;
   let pinchAnchorWorld = null;
@@ -244,6 +249,71 @@
     renderRulersLayer();
   }
 
+  function updateRotationUI() {
+    const c = M.wrap360(state.centerSha);
+    const cRounded = Math.round(c) % 360;
+    const slider = $('in-center-sha');
+    if (slider) slider.value = String(cRounded);
+    const valEl = $('center-sha-readout');
+    if (valEl) valEl.textContent = `${cRounded}°`;
+    const spanEl = $('center-sha-span');
+    if (spanEl) {
+      const isStd = Math.abs(M.wrap180(c - 180)) < 0.5;
+      if (isStd) {
+        spanEl.textContent = 'Span: 0° → 360° (USNO Std)';
+      } else {
+        const left = Math.round(getLeftSha()) % 360;
+        spanEl.textContent = `Span: ${left}° → ${cRounded}° → ${left}°`;
+      }
+    }
+  }
+
+  function renderSkyLayers() {
+    lastGridBucket = -1;
+    applyCameraTransform();
+    renderObserverLayer();
+    renderMeridianLayer();
+    renderEclipticLayer();
+    renderConstellationsLayer();
+    renderNavStarsLayer();
+    renderSolarSystemLayer();
+    renderSelectionReticle();
+  }
+
+  function setCenterShaImmediate(newCenterSha) {
+    state.centerSha = M.wrap360(newCenterSha);
+    updateRotationUI();
+    renderSkyLayers();
+  }
+
+  function animateRotateTo(targetCenterSha, targetZoom = state.cam.zoom, targetDec = null, durationMs = 300) {
+    if (animRafId) cancelAnimationFrame(animRafId);
+    const startCenter = M.wrap360(state.centerSha);
+    const deltaCenter = M.wrap180(M.wrap360(targetCenterSha) - startCenter);
+    const startCam = { ...state.cam };
+    const endZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, targetZoom));
+    const endCy = targetDec !== null ? decToY(targetDec) : startCam.cy;
+    const endCam = clampCamera({ zoom: endZoom, cx: WORLD_W / 2, cy: endCy });
+    const t0 = performance.now();
+
+    function step(now) {
+      const p = Math.min(1, (now - t0) / durationMs);
+      const ease = 1 - Math.pow(1 - p, 3);
+      state.centerSha = M.wrap360(startCenter + deltaCenter * ease);
+      state.cam.zoom = startCam.zoom + (endCam.zoom - startCam.zoom) * ease;
+      state.cam.cx = startCam.cx + (endCam.cx - startCam.cx) * ease;
+      state.cam.cy = startCam.cy + (endCam.cy - startCam.cy) * ease;
+      updateRotationUI();
+      renderSkyLayers();
+      if (p < 1) {
+        animRafId = requestAnimationFrame(step);
+      } else {
+        animRafId = null;
+      }
+    }
+    animRafId = requestAnimationFrame(step);
+  }
+
   function animateCameraTo(targetSha, targetDec, targetZoom, durationMs = 340) {
     if (animRafId) cancelAnimationFrame(animRafId);
     const startCam = { ...state.cam };
@@ -288,13 +358,24 @@
     const g = $('layer-grid');
     g.innerHTML = '';
 
+    const leftSha = getLeftSha();
+    const isStd = Math.abs(M.wrap180(state.centerSha - 180)) < 0.2;
+
+    const drawShaGrid = (step, skipMod, cls) => {
+      const start = Math.ceil(leftSha / step) * step;
+      for (let raw = start; raw <= leftSha + 360 + 1e-6; raw += step) {
+        const sNorm = M.wrap360(Math.round(raw));
+        if (skipMod && sNorm % skipMod === 0) continue;
+        const u = raw - leftSha;
+        if (u <= 0.08 || u >= 359.92) continue; // inner frame border sits at 0 & 360
+        const x = offsetToX(u);
+        g.appendChild(svgEl('line', { x1: x.toFixed(2), y1: 0, x2: x.toFixed(2), y2: WORLD_H, class: cls }));
+      }
+    };
+
     // Fine 5° grid (visible at >= 4.2x)
     if (bucket >= 2) {
-      for (let sha = 5; sha < 360; sha += 5) {
-        if (sha % 10 === 0) continue;
-        const x = shaToX(sha);
-        g.appendChild(svgEl('line', { x1: x, y1: 0, x2: x, y2: WORLD_H, class: 'grid-fine' }));
-      }
+      drawShaGrid(5, 10, 'grid-fine');
       for (let dec = -85; dec <= 85; dec += 5) {
         if (dec % 10 === 0) continue;
         const y = decToY(dec);
@@ -304,11 +385,7 @@
 
     // Sub 10° grid (visible at >= 1.8x)
     if (bucket >= 1) {
-      for (let sha = 10; sha < 360; sha += 10) {
-        if (sha % 30 === 0) continue;
-        const x = shaToX(sha);
-        g.appendChild(svgEl('line', { x1: x, y1: 0, x2: x, y2: WORLD_H, class: 'grid-sub' }));
-      }
+      drawShaGrid(10, 30, 'grid-sub');
       for (let dec = -80; dec <= 80; dec += 10) {
         if (dec % 30 === 0) continue;
         const y = decToY(dec);
@@ -317,10 +394,7 @@
     }
 
     // Authentic USNO Major 30° grid lines
-    for (let sha = 30; sha < 360; sha += 30) {
-      const x = shaToX(sha);
-      g.appendChild(svgEl('line', { x1: x, y1: 0, x2: x, y2: WORLD_H, class: 'grid-major' }));
-    }
+    drawShaGrid(30, 0, 'grid-major');
     for (let dec = -60; dec <= 60; dec += 30) {
       const y = decToY(dec);
       g.appendChild(svgEl('line', {
@@ -329,7 +403,7 @@
       }));
     }
 
-    // Authentic USNO Cardinal & Equinox interior labels (placed inside sky world with zoom-adaptive wrapper)
+    // Authentic USNO Cardinal & Equinox interior labels
     const addWorldLabel = (wx, wy, txt, cls, anchor = 'middle') => {
       const wrap = svgEl('g', { transform: `translate(${wx.toFixed(1)},${wy.toFixed(1)})` });
       const inner = svgEl('g', { class: 'sym-keep' });
@@ -338,13 +412,29 @@
       g.appendChild(wrap);
     };
 
-    addWorldLabel(shaToX(180), decToY(87.2), 'NORTH', 'sky-cardinal', 'middle');
-    addWorldLabel(shaToX(180), decToY(-88.2), 'SOUTH', 'sky-cardinal', 'middle');
-    addWorldLabel(shaToX(1.6), decToY(4.2), 'EAST', 'sky-cardinal', 'start');
-    addWorldLabel(shaToX(1.6), decToY(1.2), 'Vernal Equinox', 'sky-equinox', 'start');
-    addWorldLabel(shaToX(181.5), decToY(-2.4), 'Autumnal Equinox', 'sky-equinox', 'start');
-    addWorldLabel(shaToX(358.4), decToY(4.2), 'WEST', 'sky-cardinal', 'end');
-    addWorldLabel(shaToX(358.4), decToY(-2.4), 'Vernal Equinox', 'sky-equinox', 'end');
+    addWorldLabel(WORLD_W / 2, decToY(87.2), 'NORTH', 'sky-cardinal', 'middle');
+    addWorldLabel(WORLD_W / 2, decToY(-88.2), 'SOUTH', 'sky-cardinal', 'middle');
+    addWorldLabel(offsetToX(1.6), decToY(4.2), 'EAST', 'sky-cardinal', 'start');
+    addWorldLabel(offsetToX(358.4), decToY(4.2), 'WEST', 'sky-cardinal', 'end');
+
+    if (isStd) {
+      addWorldLabel(offsetToX(1.6), decToY(1.2), 'Vernal Equinox', 'sky-equinox', 'start');
+      addWorldLabel(offsetToX(181.5), decToY(-2.4), 'Autumnal Equinox', 'sky-equinox', 'start');
+      addWorldLabel(offsetToX(358.4), decToY(-2.4), 'Vernal Equinox', 'sky-equinox', 'end');
+    } else {
+      const uVernal = shaToOffset(0);
+      if (uVernal < 325) {
+        addWorldLabel(offsetToX(uVernal + 1.5), decToY(-2.4), 'Vernal Equinox (0°)', 'sky-equinox', 'start');
+      } else {
+        addWorldLabel(offsetToX(uVernal - 1.5), decToY(-2.4), 'Vernal Equinox (0°)', 'sky-equinox', 'end');
+      }
+      const uAutumn = shaToOffset(180);
+      if (uAutumn < 325) {
+        addWorldLabel(offsetToX(uAutumn + 1.5), decToY(-2.4), 'Autumnal Equinox', 'sky-equinox', 'start');
+      } else {
+        addWorldLabel(offsetToX(uAutumn - 1.5), decToY(-2.4), 'Autumnal Equinox', 'sky-equinox', 'end');
+      }
+    }
   }
 
   function renderRulersLayer() {
@@ -357,18 +447,22 @@
     const decStepMajor = zoom < 1.8 ? 30 : zoom < 4.2 ? 10 : zoom < 8 ? 5 : 2;
     const decStepMinor = zoom < 1.8 ? 10 : zoom < 4.2 ? 5 : 1;
 
-    const visShaMin = Math.max(0, xToSha(screenToWorld(ML, MT).x));
-    const visShaMax = Math.min(360, xToSha(screenToWorld(ML + WORLD_W, MT).x));
+    const leftSha = getLeftSha();
+    const isStd = Math.abs(M.wrap180(state.centerSha - 180)) < 0.2;
+    const visUMin = Math.max(0, screenToWorld(ML, MT).x / PX_PER_SHA);
+    const visUMax = Math.min(360, screenToWorld(ML + WORLD_W, MT).x / PX_PER_SHA);
     const visDecMax = Math.min(90, yToDec(screenToWorld(ML, MT).y));
     const visDecMin = Math.max(-90, yToDec(screenToWorld(ML, MT + WORLD_H).y));
 
-    // Top & bottom SHA ticks and labels (use shaToXExact so 360° stays on the right edge!)
-    const sStart = Math.ceil(visShaMin / shaStepMinor) * shaStepMinor;
-    for (let sha = sStart; sha <= visShaMax + 1e-6; sha += shaStepMinor) {
-      const sVal = Math.round(sha);
-      const sx = worldToScreen(shaToXExact(sVal), 0).x;
+    // Top & bottom SHA ticks and labels (works seamlessly for any circular centerSha rotation!)
+    const rawStart = Math.ceil((leftSha + visUMin) / shaStepMinor) * shaStepMinor;
+    const rawEnd = leftSha + visUMax + 1e-6;
+    for (let rawSha = rawStart; rawSha <= rawEnd; rawSha += shaStepMinor) {
+      const u = rawSha - leftSha;
+      const sx = worldToScreen(offsetToX(u), 0).x;
       if (sx < ML - 1 || sx > ML + WORLD_W + 1) continue;
-      const isMajor = sVal % shaStepMajor === 0;
+      const sNorm = M.wrap360(Math.round(rawSha));
+      const isMajor = sNorm % shaStepMajor === 0;
       const tickLen = isMajor ? 8 : 5;
       const tickCls = isMajor ? 'ruler-tick-major' : 'ruler-tick-minor';
 
@@ -377,9 +471,9 @@
       g.appendChild(svgEl('line', { x1: sx, y1: MT + WORLD_H, x2: sx, y2: MT + WORLD_H - tickLen, class: tickCls }));
 
       if (isMajor) {
-        const isPrimary30 = sVal % 30 === 0;
+        const isPrimary30 = sNorm % 30 === 0;
         const lblCls = isPrimary30 ? 'ruler-label' : 'ruler-label-sub';
-        const txt = `${sVal}°`;
+        const txt = (isStd && Math.abs(u - 360) < 0.1) ? '360°' : `${sNorm}°`;
         g.appendChild(svgEl('text', { x: sx, y: MT - 10, 'text-anchor': 'middle', class: lblCls }, txt));
         g.appendChild(svgEl('text', { x: sx, y: MT + WORLD_H + 22, 'text-anchor': 'middle', class: lblCls }, txt));
       }
@@ -441,11 +535,12 @@
     g.innerHTML = '';
     if (!state.showEcliptic || !snapshot) return;
 
-    const pts = snapshot.ecliptic.map((p) => `${shaToXExact(p.sha).toFixed(2)},${decToY(p.dec).toFixed(2)}`).join(' ');
+    const curve = Engine.computeEclipticCurve(snapshot.obliquityDeg, getLeftSha(), 2);
+    const pts = curve.map((p) => `${offsetToX(p.u).toFixed(2)},${decToY(p.dec).toFixed(2)}`).join(' ');
     g.appendChild(svgEl('polyline', { points: pts, class: 'ecliptic-path' }));
 
-    // Subtle Ecliptic label placed in the open gap below Aquarius (~SHA 18°)
-    const wx = shaToXExact(18);
+    // Subtle Ecliptic label placed in the open gap below Aquarius (~SHA 18°), rotating cleanly with sky
+    const wx = shaToX(18);
     const wy = decToY(M.atan2D(-M.tanD(snapshot.obliquityDeg) * M.sinD(18), 1)) + 13;
     const wrap = svgEl('g', { transform: `translate(${wx.toFixed(1)},${wy.toFixed(1)})` });
     const inner = svgEl('g', { class: 'sym-keep' });
@@ -464,7 +559,13 @@
 
     const wrap = svgEl('g', { transform: `translate(${x.toFixed(1)},${decToY(82).toFixed(1)})` });
     const inner = svgEl('g', { class: 'sym-keep' });
-    inner.appendChild(svgEl('text', { x: 6, y: 0, 'text-anchor': 'start', class: 'meridian-lbl' }, `GHA 0° (SHA ${snapshot.greenwichMeridianSha.toFixed(1)}°)`));
+    const nearRight = x > WORLD_W - 150;
+    inner.appendChild(svgEl('text', {
+      x: nearRight ? -6 : 6,
+      y: 0,
+      'text-anchor': nearRight ? 'end' : 'start',
+      class: 'meridian-lbl'
+    }, `GHA 0° (SHA ${snapshot.greenwichMeridianSha.toFixed(1)}°)`));
     wrap.appendChild(inner);
     g.appendChild(wrap);
   }
@@ -475,9 +576,10 @@
     if (!state.showObserver || !snapshot || !snapshot.observer) return;
 
     const obs = snapshot.observer;
-    // Draw horizon curve (Hc = 0°) using shaToXExact so sha=360° terminates cleanly on the right edge
-    if (obs.horizon.length > 1) {
-      const pts = obs.horizon.map((p) => `${shaToXExact(p.sha).toFixed(2)},${decToY(p.dec).toFixed(2)}`).join(' ');
+    // Draw unbroken horizon curve (Hc = 0°) sampled monotonically from current left-edge SHA
+    const curve = Engine.computeHorizonCurve(obs.latDeg, obs.lhaAries, getLeftSha(), 2);
+    if (curve.length > 1) {
+      const pts = curve.map((p) => `${offsetToX(p.u).toFixed(2)},${decToY(p.dec).toFixed(2)}`).join(' ');
       g.appendChild(svgEl('polyline', { points: pts, class: 'horizon-path' }));
     }
 
@@ -495,7 +597,13 @@
     zIn.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 7, class: 'zenith-mark' }));
     zIn.appendChild(svgEl('line', { x1: -10, y1: 0, x2: 10, y2: 0, class: 'zenith-mark' }));
     zIn.appendChild(svgEl('line', { x1: 0, y1: -10, x2: 0, y2: 10, class: 'zenith-mark' }));
-    zIn.appendChild(svgEl('text', { x: 11, y: -6, class: 'zenith-lbl' }, 'ZENITH (Z)'));
+    const zNearRight = zx > WORLD_W - 110;
+    zIn.appendChild(svgEl('text', {
+      x: zNearRight ? -11 : 11,
+      y: -6,
+      'text-anchor': zNearRight ? 'end' : 'start',
+      class: 'zenith-lbl'
+    }, 'ZENITH (Z)'));
     zWrap.appendChild(zIn);
     g.appendChild(zWrap);
   }
@@ -885,6 +993,20 @@
     return snapshot.stars.find((s) => s.id === id) || null;
   }
 
+  function focusBodyOnChart(body, minZoom = 3.0) {
+    if (!body) return;
+    const targetZoom = Math.max(state.cam.zoom, minZoom);
+    const u = shaToOffset(body.sha);
+    state.activeRegion = null;
+    updateRegionHighlight();
+    // If the body sits close to the left/right chart seam, circularly rotate it to center so both sides stay visible!
+    if (u < 50 || u > 310) {
+      animateRotateTo(body.sha, targetZoom, body.dec, 320);
+    } else {
+      animateCameraTo(body.sha, body.dec, targetZoom, 320);
+    }
+  }
+
   function selectBody(id, shouldPanZoom = false) {
     state.selectedId = id;
     renderSelectionReticle();
@@ -893,13 +1015,7 @@
     highlightSelectedTableRow();
 
     if (shouldPanZoom) {
-      const b = findBodyById(id);
-      if (b) {
-        const targetZoom = Math.max(state.cam.zoom, 3.0);
-        state.activeRegion = null;
-        updateRegionHighlight();
-        animateCameraTo(b.sha, b.dec, targetZoom);
-      }
+      focusBodyOnChart(findBodyById(id), 3.0);
     }
   }
 
@@ -1186,15 +1302,8 @@
       $('obs-readout').innerHTML = `LHA ♈&#xFE0E; = ${M.fmtDM360(snapshot.observer.lhaAries, 1)} · Zenith SHA ${snapshot.observer.zenithSha.toFixed(1)}°, Dec ${M.fmtDM(snapshot.observer.zenithDec, 1, 'N', 'S')}`;
     }
 
-    lastGridBucket = -1; // ensure grid stays synced
-    applyCameraTransform();
-    renderObserverLayer();
-    renderMeridianLayer();
-    renderEclipticLayer();
-    renderConstellationsLayer();
-    renderNavStarsLayer();
-    renderSolarSystemLayer();
-    renderSelectionReticle();
+    updateRotationUI();
+    renderSkyLayers();
     renderSolarSystemCards();
     renderInspector();
     renderStarIndexTable();
@@ -1250,7 +1359,16 @@
         if (!reg) return;
         state.activeRegion = reg.id;
         updateRegionHighlight();
-        animateCameraTo(reg.shaCenter, reg.decCenter, reg.zoom);
+        if (reg.id === 'full') {
+          animateCameraTo(state.centerSha, 0, 1.0);
+        } else {
+          const u = shaToOffset(reg.shaCenter);
+          if (u < 55 || u > 305) {
+            animateRotateTo(reg.shaCenter, reg.zoom, reg.decCenter, 340);
+          } else {
+            animateCameraTo(reg.shaCenter, reg.decCenter, reg.zoom, 340);
+          }
+        }
       });
     });
     wrap.querySelectorAll('[data-jump]').forEach((btn) => {
@@ -1327,6 +1445,7 @@
         dragMoved = false;
         dragStartScreen = clientToSvg(e.clientX, e.clientY);
         dragStartCam = { ...state.cam };
+        dragStartCenterSha = state.centerSha;
         svg.classList.add('is-dragging');
       } else if (activePointers.size === 2) {
         dragMoved = true;
@@ -1345,7 +1464,7 @@
       // Update live cursor SHA / RA / Dec HUD whenever pointer is inside sky box
       if (curSvg.x >= ML && curSvg.x <= ML + WORLD_W && curSvg.y >= MT && curSvg.y <= MT + WORLD_H) {
         const w = screenToWorld(curSvg.x, curSvg.y);
-        const sha = Math.max(0, Math.min(360, xToSha(w.x)));
+        const sha = xToSha(Math.max(0, Math.min(WORLD_W, w.x)));
         const dec = Math.max(-90, Math.min(90, yToDec(w.y)));
         const ra = M.wrap360(360 - sha);
         const decStr = `${Math.abs(dec).toFixed(1)}° ${dec >= 0 ? 'N' : 'S'}`;
@@ -1363,11 +1482,33 @@
           hideTooltip();
         }
         if (dragMoved) {
-          state.cam.cx = dragStartCam.cx - dxSvg / dragStartCam.zoom;
-          state.cam.cy = dragStartCam.cy - dySvg / dragStartCam.zoom;
+          const rawCx = dragStartCam.cx - dxSvg / dragStartCam.zoom;
+          const rawCy = dragStartCam.cy - dySvg / dragStartCam.zoom;
+          const halfW = WORLD_W / (2 * state.cam.zoom);
+          const clampedCx = Math.max(halfW, Math.min(WORLD_W - halfW, rawCx));
+          const excessX = rawCx - clampedCx;
+
+          state.cam.cx = clampedCx;
+          state.cam.cy = rawCy;
           state.activeRegion = null;
           updateRegionHighlight();
-          applyCameraTransform();
+
+          if (Math.abs(excessX) > 0.01) {
+            // Circularly rotate sky horizontally when dragging at 1× or past left/right edge!
+            state.centerSha = M.wrap360(dragStartCenterSha + excessX / PX_PER_SHA);
+            dragStartScreen.x = curSvg.x;
+            dragStartCam.cx = clampedCx;
+            dragStartCenterSha = state.centerSha;
+            updateRotationUI();
+            if (!rotDragRafId) {
+              rotDragRafId = requestAnimationFrame(() => {
+                rotDragRafId = null;
+                renderSkyLayers();
+              });
+            }
+          } else {
+            applyCameraTransform();
+          }
         }
       } else if (activePointers.size === 2 && pinchAnchorWorld) {
         const [p1, p2] = Array.from(activePointers.values());
@@ -1396,6 +1537,7 @@
         const [rem] = Array.from(activePointers.values());
         dragStartScreen = clientToSvg(rem.x, rem.y);
         dragStartCam = { ...state.cam };
+        dragStartCenterSha = state.centerSha;
       }
     };
     svg.addEventListener('pointerup', endPointer);
@@ -1493,17 +1635,48 @@
     $('btn-zoom-reset').addEventListener('click', () => {
       state.activeRegion = 'full';
       updateRegionHighlight();
-      animateCameraTo(180, 0, 1.0);
+      animateCameraTo(state.centerSha, 0, 1.0);
+    });
+
+    // Circular horizontal sky rotation controls
+    $('btn-rot-dec').addEventListener('click', () => {
+      animateRotateTo(M.wrap360(state.centerSha - 30), state.cam.zoom, null, 240);
+    });
+    $('btn-rot-inc').addEventListener('click', () => {
+      animateRotateTo(M.wrap360(state.centerSha + 30), state.cam.zoom, null, 240);
+    });
+    $('in-center-sha').addEventListener('input', (e) => {
+      if (animRafId) { cancelAnimationFrame(animRafId); animRafId = null; }
+      setCenterShaImmediate(parseFloat(e.target.value) || 0);
+    });
+    $('btn-center-moon').addEventListener('click', () => {
+      if (!snapshot) return;
+      selectBody('moon', false);
+      animateRotateTo(snapshot.moon.sha, state.cam.zoom, null, 320);
+    });
+    $('btn-center-sun').addEventListener('click', () => {
+      if (!snapshot) return;
+      selectBody('sun', false);
+      animateRotateTo(snapshot.sun.sha, state.cam.zoom, null, 320);
+    });
+    $('btn-center-zenith').addEventListener('click', () => {
+      if (!state.showObserver) {
+        state.showObserver = true;
+        $('opt-observer').checked = true;
+        $('observer-bar').hidden = false;
+        recomputeAndRender();
+      }
+      if (snapshot && snapshot.observer) {
+        animateRotateTo(snapshot.observer.zenithSha, state.cam.zoom, null, 320);
+      }
+    });
+    $('btn-center-usno').addEventListener('click', () => {
+      animateRotateTo(180, state.cam.zoom, null, 300);
     });
 
     // Center on selected body
     $('btn-center-selected').addEventListener('click', () => {
-      const b = findBodyById(state.selectedId);
-      if (b) {
-        state.activeRegion = null;
-        updateRegionHighlight();
-        animateCameraTo(b.sha, b.dec, Math.max(state.cam.zoom, 3.2));
-      }
+      focusBodyOnChart(findBodyById(state.selectedId), 3.2);
     });
 
     // Figure 4 Star Index search / filter / sort
