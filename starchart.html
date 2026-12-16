@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" id="meta-theme-color" content="#fdfcf8" />
   <title>Navigational Star Chart — Interactive USNO 57 Stars &amp; Live Ephemeris</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="starchart.css" />
@@ -28,6 +29,7 @@
       </div>
 
       <div class="header-actions">
+        <button type="button" class="btn-ghost mob-return-btn" id="btn-return-mobile" hidden title="Return to full-screen landscape mobile layout">Mobile Full-Screen</button>
         <a href="index.html" class="btn-ghost btn-nav-link" title="Switch to Form 104 Sight Reduction Lab">Form 104</a>
         <a href="lunar.html" class="btn-ghost btn-nav-link" title="Switch to Stark Lunar Distance Lab">Lunar Distance</a>
         <div class="text-size-ctrl" role="group" aria-label="Text size">
@@ -40,7 +42,7 @@
     </div>
 
     <!-- Astronomical Epoch / Showcase Presets -->
-    <div class="preset-bar">
+    <div class="preset-bar" id="dock-presets">
       <div class="preset-inner">
         <span class="preset-label">Sky Epochs:</span>
         <div id="preset-buttons" class="preset-buttons"></div>
@@ -49,10 +51,10 @@
   </header>
 
   <!-- ═══════════════════════════ DATE / TIME & LAYER RIBBON ═══════════════════════════ -->
-  <section class="control-ribbon no-print" aria-label="Date, time, and chart display controls">
-    <div class="control-inner sc-ctrl-inner">
+  <section class="control-ribbon no-print" id="desktop-ribbon" aria-label="Date, time, and chart display controls">
+    <div class="control-inner sc-ctrl-inner" id="desktop-ctrl-inner">
       <!-- Date & Time UTC -->
-      <div class="ctrl-group sc-datetime-group">
+      <div class="ctrl-group sc-datetime-group" id="dock-datetime">
         <span class="ctrl-title">UTC Date &amp; Time</span>
         <div class="sc-dt-inputs">
           <input type="date" id="in-date" aria-label="UTC Date" />
@@ -76,7 +78,7 @@
       </div>
 
       <!-- Layers -->
-      <div class="ctrl-group ctrl-checks">
+      <div class="ctrl-group ctrl-checks" id="dock-layers">
         <span class="ctrl-title">Layers</span>
         <label class="chk-pill" title="Show Sun, Moon (with live phase), Venus, Mars, Jupiter, and Saturn">
           <input type="checkbox" id="opt-solarsys" checked />
@@ -105,10 +107,11 @@
       </div>
 
       <!-- Chart Plate Theme -->
-      <div class="ctrl-group">
+      <div class="ctrl-group sc-theme-group" id="dock-theme">
         <span class="ctrl-title">Chart Style</span>
         <div class="seg-toggle" role="group" aria-label="Chart visual theme">
-          <button type="button" id="theme-paper" class="seg-btn active" title="Authentic USNO archival paper & black ink plate">USNO Paper</button>
+          <button type="button" id="theme-auto" class="seg-btn active" title="Follow system light/dark mode (USNO Paper in Light, Night Sky in Dark)">Auto</button>
+          <button type="button" id="theme-paper" class="seg-btn" title="Authentic USNO archival paper & black ink plate">USNO Paper</button>
           <button type="button" id="theme-night" class="seg-btn" title="Dark bridge night-vision sky plate">Night Sky</button>
         </div>
       </div>
@@ -134,11 +137,11 @@
   </section>
 
   <!-- ═══════════════════════════ MAIN WORKSPACE ═══════════════════════════ -->
-  <main class="sc-main">
+  <main class="sc-main" id="desktop-main">
     <!-- Interactive Chart Toolbar (Zoom, Region Jump, Circular Rotation, Live Cursor Coords) -->
-    <div class="sc-toolbar no-print">
-      <div class="sc-toolbar-row">
-        <div class="sc-zoom-group">
+    <div class="sc-toolbar no-print" id="desktop-toolbar">
+      <div class="sc-toolbar-row" id="desktop-toolbar-row1">
+        <div class="sc-zoom-group" id="desktop-zoom-group">
           <div class="sc-zoom-btns" role="group" aria-label="Chart zoom">
             <button type="button" id="btn-zoom-out" class="sc-tbtn" title="Zoom out (−)">−</button>
             <span id="zoom-readout" class="sc-zoom-val" title="Current zoom magnification">1.0×</span>
@@ -153,7 +156,7 @@
         </div>
       </div>
 
-      <div class="sc-toolbar-row sc-rotate-row" role="group" aria-label="Circular horizontal sky rotation">
+      <div class="sc-toolbar-row sc-rotate-row" id="dock-rotate" role="group" aria-label="Circular horizontal sky rotation">
         <span class="ctrl-title">Rotate Sky (Center SHA)</span>
         <div class="sc-rot-ctrl">
           <button type="button" id="btn-rot-dec" class="sc-tbtn" title="Decrease center SHA by 30° (rotates sky rightward)">◀ −30°</button>
@@ -171,8 +174,36 @@
       </div>
     </div>
 
-    <!-- ═══ AUTHENTIC USNO NAVIGATIONAL STAR CHART PLATE ═══ -->
-    <section id="chart-plate" class="sc-plate theme-paper" aria-label="Interactive USNO Navigational Star Chart">
+    <!-- ═══ FULL-SCREEN MOBILE STAGE (transparent wrapper on desktop; full-screen landscape stage on mobile) ═══ -->
+    <div id="mobile-stage" class="sc-mobile-stage">
+      <!-- Slim Mobile Left Action Rail (hidden on desktop) -->
+      <aside id="mobile-rail" class="sc-mobile-rail mobile-only no-print" aria-label="Star chart quick controls">
+        <button type="button" id="btn-mobile-menu" class="mob-rail-btn mob-hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-drawer" title="Menu: Time, Position, Layers & 57 Stars">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2.2H3V6zm0 4.9h18v2.2H3v-2.2zm0 4.9h18V18H3v-2.2z"/></svg>
+        </button>
+        <div class="mob-rail-sep"></div>
+        <button type="button" id="btn-mob-moon" class="mob-rail-btn" title="Center Moon horizontally" aria-label="Center Moon">☾</button>
+        <button type="button" id="btn-mob-horizon" class="mob-rail-btn" title="Center Observer Horizon" aria-label="Center Horizon">⊕</button>
+        <div class="mob-rail-sep"></div>
+        <button type="button" id="btn-mob-zin" class="mob-rail-btn" title="Zoom in" aria-label="Zoom in">+</button>
+        <button type="button" id="btn-mob-zout" class="mob-rail-btn" title="Zoom out" aria-label="Zoom out">−</button>
+        <button type="button" id="btn-mob-zreset" class="mob-rail-btn mob-rail-txt" title="Reset zoom 1×" aria-label="Reset zoom">1×</button>
+        <div class="mob-rail-sep"></div>
+        <button type="button" id="btn-mob-fs" class="mob-rail-btn" title="Toggle Fullscreen &amp; Landscape Lock" aria-label="Fullscreen">⛶</button>
+      </aside>
+
+      <!-- Compact Top Status Pill on Mobile (hidden on desktop) -->
+      <div id="mobile-hud-pill" class="sc-mobile-hud mobile-only no-print" aria-live="polite"></div>
+
+      <!-- Compact Selected Body Readout Chip on Mobile (shown on star/body tap) -->
+      <div id="mobile-sel-bar" class="sc-mobile-sel mobile-only no-print" hidden>
+        <span id="mobile-sel-text" class="mob-sel-text"></span>
+        <button type="button" id="btn-mob-sel-details" class="mob-sel-btn">Details</button>
+        <button type="button" id="btn-mob-sel-close" class="mob-sel-x" aria-label="Dismiss selection bar">✕</button>
+      </div>
+
+      <!-- ═══ AUTHENTIC USNO NAVIGATIONAL STAR CHART PLATE ═══ -->
+      <section id="chart-plate" class="sc-plate theme-paper" aria-label="Interactive USNO Navigational Star Chart">
       <header class="sc-plate-header">
         <div class="sc-plate-meta-left">
           <span id="plate-utc-stamp" class="sc-stamp"></span>
@@ -286,8 +317,37 @@
       </div>
     </section>
 
+      <!-- Mobile Hamburger Slide-Over Drawer (lives inside #mobile-stage so it inherits landscape orientation!) -->
+      <div id="mobile-drawer-backdrop" class="sc-mobile-backdrop mobile-only no-print" hidden></div>
+      <aside id="mobile-drawer" class="sc-mobile-drawer mobile-only no-print" aria-label="Star Chart Menu" aria-hidden="true">
+        <header class="mob-drawer-head">
+          <div class="mob-drawer-brand">
+            <strong>Star Chart Controls</strong>
+            <span class="mob-drawer-links">
+              <a href="index.html">Form 104</a>
+              <a href="lunar.html">Lunar</a>
+              <button type="button" id="btn-force-desktop" class="mob-link-btn" title="Switch to full desktop scrollable page">Desktop UI</button>
+            </span>
+          </div>
+          <button type="button" id="btn-mobile-close" class="mob-drawer-close" aria-label="Close menu">✕</button>
+        </header>
+
+        <nav class="mob-drawer-tabs" role="tablist" aria-label="Control categories">
+          <button type="button" role="tab" class="mob-tab-btn active" data-mob-tab="time" aria-selected="true">Time &amp; Epochs</button>
+          <button type="button" role="tab" class="mob-tab-btn" data-mob-tab="sky" aria-selected="false">Pos, Layers &amp; Sky</button>
+          <button type="button" role="tab" class="mob-tab-btn" data-mob-tab="bodies" aria-selected="false">Bodies &amp; 57 Stars</button>
+        </nav>
+
+        <div class="mob-drawer-body">
+          <div id="mob-pane-time" class="mob-tab-pane active" role="tabpanel"></div>
+          <div id="mob-pane-sky" class="mob-tab-pane" role="tabpanel" hidden></div>
+          <div id="mob-pane-bodies" class="mob-tab-pane" role="tabpanel" hidden></div>
+        </div>
+      </aside>
+    </div>
+
     <!-- ═══ LIVE SOLAR SYSTEM EPHEMERIS STRIP (Sun, Moon w/ Phase, 4 Navigational Planets) ═══ -->
-    <section class="sc-panel" aria-label="Live Solar System positions">
+    <section class="sc-panel" id="dock-solarsys" aria-label="Live Solar System positions">
       <header class="sc-panel-head">
         <div>
           <h3>Solar System Bodies on Chart <span class="sc-badge-sub" id="ss-utc-sub"></span></h3>
@@ -299,9 +359,9 @@
     </section>
 
     <!-- ═══ SELECTED BODY INSPECTOR + FIGURE 4 SELECTED STARS INDEX ═══ -->
-    <section class="sc-lower-grid">
+    <section class="sc-lower-grid" id="desktop-lower-grid">
       <!-- Left/Top: Selected Body Inspector -->
-      <article class="sc-panel sc-inspector-panel" aria-label="Selected celestial body inspector">
+      <article class="sc-panel sc-inspector-panel" id="dock-inspector" aria-label="Selected celestial body inspector">
         <header class="sc-panel-head">
           <div>
             <h3>Selected Body Inspector</h3>
@@ -313,7 +373,7 @@
       </article>
 
       <!-- Right/Main: Interactive Figure 4 — Index to Selected Stars (All 57 + Polaris) -->
-      <article class="sc-panel sc-index-panel" aria-label="Index to Selected Stars">
+      <article class="sc-panel sc-index-panel" id="dock-index" aria-label="Index to Selected Stars">
         <header class="sc-panel-head sc-index-head">
           <div>
             <h3>Index to Selected Stars (57 Navigational Stars + Polaris)</h3>

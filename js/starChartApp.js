@@ -67,7 +67,12 @@
     obsLatHemi: 'N',
     obsLonDeg: 64.9,
     obsLonHemi: 'W',
-    theme: 'paper', // 'paper' | 'night'
+    themePref: 'auto', // 'auto' (follows OS prefers-color-scheme) | 'paper' | 'night'
+    theme: 'paper',    // resolved active theme: 'paper' | 'night'
+    isMobile: false,
+    mobileOverride: null, // null = auto-detect | true = force mobile | false = force desktop
+    mobileDrawerOpen: false,
+    mobileTab: 'time',
     selectedId: 'moon',
     searchQuery: '',
     starFilter: 'all',
@@ -157,8 +162,12 @@
 
   // ── Font Scaling (shared localStorage key `celnav_font_scale`) ─────────────
   function applyFontScale() {
-    const base = Math.max(17, Math.min(22, window.innerWidth * 0.0108));
-    document.documentElement.style.setProperty('--base-px', (base * state.fontScale / 100).toFixed(2) + 'px');
+    if (state.isMobile) {
+      document.documentElement.style.setProperty('--base-px', '14px');
+    } else {
+      const base = Math.max(17, Math.min(22, window.innerWidth * 0.0108));
+      document.documentElement.style.setProperty('--base-px', (base * state.fontScale / 100).toFixed(2) + 'px');
+    }
     $('btn-font-reset').textContent = `${state.fontScale}%`;
   }
 
@@ -238,6 +247,7 @@
     $('star-chart-svg').style.setProperty('--sym-scale', symScale.toFixed(4));
 
     $('zoom-readout').textContent = `${zoom.toFixed(1)}×`;
+    updateMobileHud();
 
     // Redraw fine grid only when zoom crosses a detail bucket
     const bucket = zoom < 1.8 ? 0 : zoom < 4.2 ? 1 : 2;
@@ -1015,7 +1025,11 @@
     highlightSelectedTableRow();
 
     if (shouldPanZoom) {
+      if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
       focusBodyOnChart(findBodyById(id), 3.0);
+    }
+    if (state.isMobile && !state.mobileDrawerOpen) {
+      showMobileSelectionBar(findBodyById(id));
     }
   }
 
@@ -1029,6 +1043,7 @@
     $('ss-aries-pill').innerHTML = `GHA ♈&#xFE0E; = ${M.fmtDM360(snapshot.ghaAries, 1)} · ε = ${snapshot.obliquityDeg.toFixed(3)}°`;
     $('plate-utc-stamp').textContent = utcStr;
     $('plate-aries-stamp').innerHTML = `GHA ♈&#xFE0E; ${M.fmtDM360(snapshot.ghaAries, 1)}`;
+    updateMobileHud();
 
     const cards = [];
 
@@ -1359,6 +1374,7 @@
         if (!reg) return;
         state.activeRegion = reg.id;
         updateRegionHighlight();
+        if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
         if (reg.id === 'full') {
           animateCameraTo(state.centerSha, 0, 1.0);
         } else {
@@ -1544,6 +1560,165 @@
     svg.addEventListener('pointercancel', endPointer);
   }
 
+  // ── System Theme (Auto prefers-color-scheme | USNO Paper | Night Sky) ──────
+  const prefersDarkMql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  function resolveTheme(pref) {
+    if (pref === 'auto') {
+      return (prefersDarkMql && prefersDarkMql.matches) ? 'night' : 'paper';
+    }
+    return pref === 'night' ? 'night' : 'paper';
+  }
+
+  function applyTheme(pref) {
+    state.themePref = pref;
+    const resolved = resolveTheme(pref);
+    state.theme = resolved;
+
+    $('chart-plate').classList.toggle('theme-paper', resolved === 'paper');
+    $('chart-plate').classList.toggle('theme-night', resolved === 'night');
+    document.body.classList.toggle('is-theme-night', resolved === 'night');
+
+    const metaTheme = $('meta-theme-color');
+    if (metaTheme) metaTheme.setAttribute('content', resolved === 'night' ? '#0a1421' : '#fdfcf8');
+
+    $('theme-auto').classList.toggle('active', pref === 'auto');
+    $('theme-paper').classList.toggle('active', pref === 'paper');
+    $('theme-night').classList.toggle('active', pref === 'night');
+
+    if (snapshot) renderSolarSystemLayer();
+  }
+
+  // ── Mobile Device Detection, Landscape Stage & Hamburger Drawer ────────────
+  function detectMobileDevice() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mobile') === '1') return true;
+      if (params.get('mobile') === '0') return false;
+    } catch (_) { /* ignore */ }
+    if (state.mobileOverride !== null) return state.mobileOverride;
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const shortSide = Math.min(window.innerWidth, window.innerHeight);
+    const longSide = Math.max(window.innerWidth, window.innerHeight);
+    const uaMobile = /Android|iPhone|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+    return (uaMobile && shortSide <= 620) || (coarse && shortSide <= 540 && longSide <= 1024) || shortSide <= 500;
+  }
+
+  function dockControlsForMode(toMobile) {
+    if (toMobile) {
+      $('mob-pane-time').append($('dock-datetime'), $('dock-presets'));
+      $('mob-pane-sky').append($('observer-bar'), $('dock-layers'), $('dock-rotate'), $('region-pills'), $('dock-theme'));
+      $('mob-pane-bodies').append($('dock-inspector'), $('dock-solarsys'), $('dock-index'));
+    } else {
+      const header = document.querySelector('.app-header');
+      if (header) header.append($('dock-presets'));
+      $('desktop-ctrl-inner').append($('dock-datetime'), $('dock-layers'), $('dock-theme'));
+      $('desktop-ribbon').append($('observer-bar'));
+      $('desktop-zoom-group').append($('region-pills'));
+      $('desktop-toolbar').append($('dock-rotate'));
+      $('desktop-main').insertBefore($('dock-solarsys'), $('desktop-lower-grid'));
+      $('desktop-lower-grid').append($('dock-inspector'), $('dock-index'));
+    }
+    $('observer-bar').hidden = !state.showObserver;
+  }
+
+  function syncLayoutMode() {
+    const shouldMobile = detectMobileDevice();
+    const isPortrait = window.innerHeight > window.innerWidth;
+    const modeChanged = shouldMobile !== state.isMobile;
+
+    state.isMobile = shouldMobile;
+    document.body.classList.toggle('is-mobile', shouldMobile);
+    document.body.classList.toggle('is-mobile-portrait', shouldMobile && isPortrait);
+    document.body.classList.toggle('is-mobile-landscape', shouldMobile && !isPortrait);
+    $('btn-return-mobile').hidden = !(state.mobileOverride === false);
+
+    if (modeChanged) {
+      dockControlsForMode(shouldMobile);
+      if (!shouldMobile) {
+        closeMobileDrawer();
+        $('mobile-sel-bar').hidden = true;
+      }
+    }
+
+    applyFontScale();
+    updateMobileHud();
+    if (snapshot) applyCameraTransform();
+  }
+
+  function switchMobileTab(tabName) {
+    state.mobileTab = tabName;
+    document.querySelectorAll('.mob-tab-btn').forEach((btn) => {
+      const active = btn.dataset.mobTab === tabName;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    $('mob-pane-time').hidden = tabName !== 'time';
+    $('mob-pane-sky').hidden = tabName !== 'sky';
+    $('mob-pane-bodies').hidden = tabName !== 'bodies';
+  }
+
+  function openMobileDrawer(tabName = null) {
+    if (tabName) switchMobileTab(tabName);
+    state.mobileDrawerOpen = true;
+    $('mobile-drawer').classList.add('is-open');
+    $('mobile-drawer').setAttribute('aria-hidden', 'false');
+    $('mobile-drawer-backdrop').hidden = false;
+    $('btn-mobile-menu').setAttribute('aria-expanded', 'true');
+  }
+
+  function closeMobileDrawer() {
+    state.mobileDrawerOpen = false;
+    $('mobile-drawer').classList.remove('is-open');
+    $('mobile-drawer').setAttribute('aria-hidden', 'true');
+    $('mobile-drawer-backdrop').hidden = true;
+    $('btn-mobile-menu').setAttribute('aria-expanded', 'false');
+  }
+
+  function updateMobileHud() {
+    const pill = $('mobile-hud-pill');
+    if (!pill || !snapshot) return;
+    const u = snapshot.utc;
+    const utcCompact = `${u.year}-${M.pad2(u.month)}-${M.pad2(u.day)} ${M.pad2(u.h)}:${M.pad2(u.m)} UTC`;
+    pill.innerHTML = `${utcCompact} · GHA ♈&#xFE0E; ${M.fmtDM360(snapshot.ghaAries, 0)} · ${state.cam.zoom.toFixed(1)}×`;
+  }
+
+  function showMobileSelectionBar(body) {
+    const bar = $('mobile-sel-bar');
+    if (!bar || !body) return;
+    let label = body.name;
+    if (body.kind === 'star') label = body.no === 0 ? 'Polaris' : `#${body.no} ${body.name}`;
+    else if (body.kind === 'moon') label = `Moon (${Math.round(body.phase.illuminatedPct)}% ${body.phase.phaseName})`;
+    const parts = [
+      label,
+      `SHA ${M.fmtDM360(body.sha, 1)}`,
+      `Dec ${M.fmtDM(body.dec, 1, 'N', 'S')}`
+    ];
+    if (state.showObserver && Number.isFinite(body.hcDeg)) {
+      parts.push(`Hc ${body.hcDeg.toFixed(1)}°`);
+    }
+    $('mobile-sel-text').textContent = parts.join(' · ');
+    bar.hidden = false;
+  }
+
+  function toggleMobileFullscreen() {
+    const doc = document;
+    const fsEl = doc.fullscreenElement || doc.webkitFullscreenElement;
+    if (!fsEl) {
+      const req = doc.documentElement.requestFullscreen || doc.documentElement.webkitRequestFullscreen;
+      if (req) {
+        Promise.resolve(req.call(doc.documentElement)).then(() => {
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        }).catch(() => {});
+      }
+    } else {
+      const exit = doc.exitFullscreen || doc.webkitExitFullscreen;
+      if (exit) Promise.resolve(exit.call(doc)).catch(() => {});
+    }
+  }
+
   // ── Bind All Controls ──────────────────────────────────────────────────────
   function bindControls() {
     $('in-date').addEventListener('change', () => {
@@ -1613,17 +1788,17 @@
       $(id).addEventListener('change', onObsChange);
     });
 
-    // Theme toggle
-    const setTheme = (t) => {
-      state.theme = t;
-      $('chart-plate').classList.toggle('theme-paper', t === 'paper');
-      $('chart-plate').classList.toggle('theme-night', t === 'night');
-      $('theme-paper').classList.toggle('active', t === 'paper');
-      $('theme-night').classList.toggle('active', t === 'night');
-      renderSolarSystemLayer();
-    };
-    $('theme-paper').addEventListener('click', () => setTheme('paper'));
-    $('theme-night').addEventListener('click', () => setTheme('night'));
+    // Theme toggle (Auto system | USNO Paper | Night Sky)
+    $('theme-auto').addEventListener('click', () => applyTheme('auto'));
+    $('theme-paper').addEventListener('click', () => applyTheme('paper'));
+    $('theme-night').addEventListener('click', () => applyTheme('night'));
+    if (prefersDarkMql) {
+      const onSystemThemeChange = () => {
+        if (state.themePref === 'auto') applyTheme('auto');
+      };
+      if (prefersDarkMql.addEventListener) prefersDarkMql.addEventListener('change', onSystemThemeChange);
+      else if (prefersDarkMql.addListener) prefersDarkMql.addListener(onSystemThemeChange);
+    }
 
     // Zoom toolbar buttons
     $('btn-zoom-in').addEventListener('click', () => {
@@ -1649,17 +1824,14 @@
       if (animRafId) { cancelAnimationFrame(animRafId); animRafId = null; }
       setCenterShaImmediate(parseFloat(e.target.value) || 0);
     });
-    $('btn-center-moon').addEventListener('click', () => {
+    const centerOnMoon = () => {
       if (!snapshot) return;
+      if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
       selectBody('moon', false);
       animateRotateTo(snapshot.moon.sha, state.cam.zoom, null, 320);
-    });
-    $('btn-center-sun').addEventListener('click', () => {
-      if (!snapshot) return;
-      selectBody('sun', false);
-      animateRotateTo(snapshot.sun.sha, state.cam.zoom, null, 320);
-    });
-    $('btn-center-zenith').addEventListener('click', () => {
+    };
+    const centerOnHorizon = () => {
+      if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
       if (!state.showObserver) {
         state.showObserver = true;
         $('opt-observer').checked = true;
@@ -1669,13 +1841,56 @@
       if (snapshot && snapshot.observer) {
         animateRotateTo(snapshot.observer.zenithSha, state.cam.zoom, null, 320);
       }
+    };
+    $('btn-center-moon').addEventListener('click', centerOnMoon);
+    $('btn-center-sun').addEventListener('click', () => {
+      if (!snapshot) return;
+      if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
+      selectBody('sun', false);
+      animateRotateTo(snapshot.sun.sha, state.cam.zoom, null, 320);
     });
+    $('btn-center-zenith').addEventListener('click', centerOnHorizon);
     $('btn-center-usno').addEventListener('click', () => {
+      if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
       animateRotateTo(180, state.cam.zoom, null, 300);
     });
 
+    // Mobile Rail & Drawer Controls
+    $('btn-mobile-menu').addEventListener('click', () => {
+      if (state.mobileDrawerOpen) closeMobileDrawer();
+      else openMobileDrawer();
+    });
+    $('btn-mobile-close').addEventListener('click', closeMobileDrawer);
+    $('mobile-drawer-backdrop').addEventListener('click', closeMobileDrawer);
+    document.querySelectorAll('.mob-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchMobileTab(btn.dataset.mobTab));
+    });
+    $('btn-mob-moon').addEventListener('click', centerOnMoon);
+    $('btn-mob-horizon').addEventListener('click', centerOnHorizon);
+    $('btn-mob-zin').addEventListener('click', () => zoomAroundPoint(1.45, ML + WORLD_W / 2, MT + WORLD_H / 2));
+    $('btn-mob-zout').addEventListener('click', () => zoomAroundPoint(1 / 1.45, ML + WORLD_W / 2, MT + WORLD_H / 2));
+    $('btn-mob-zreset').addEventListener('click', () => {
+      state.activeRegion = 'full';
+      updateRegionHighlight();
+      animateCameraTo(state.centerSha, 0, 1.0);
+    });
+    $('btn-mob-fs').addEventListener('click', toggleMobileFullscreen);
+    $('btn-mob-sel-details').addEventListener('click', () => openMobileDrawer('bodies'));
+    $('btn-mob-sel-close').addEventListener('click', () => { $('mobile-sel-bar').hidden = true; });
+    $('btn-force-desktop').addEventListener('click', () => {
+      state.mobileOverride = false;
+      syncLayoutMode();
+    });
+    $('btn-return-mobile').addEventListener('click', () => {
+      state.mobileOverride = true;
+      syncLayoutMode();
+    });
+    window.addEventListener('resize', syncLayoutMode);
+    window.addEventListener('orientationchange', () => setTimeout(syncLayoutMode, 80));
+
     // Center on selected body
     $('btn-center-selected').addEventListener('click', () => {
+      if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
       focusBodyOnChart(findBodyById(state.selectedId), 3.2);
     });
 
@@ -1704,6 +1919,8 @@
     renderRegionButtons();
     bindChartInteractions();
     bindControls();
+    applyTheme('auto');
+    syncLayoutMode();
     // Initialize with current UTC date/time
     loadEpochPreset('now');
   }

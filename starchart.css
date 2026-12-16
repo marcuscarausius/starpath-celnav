@@ -1050,6 +1050,571 @@
   color: var(--ink-muted);
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+ * MOBILE FULL-SCREEN LANDSCAPE LAYOUT & HAMBURGER DRAWER
+ * Active only when JS sets `body.is-mobile` (auto-detected on phones/coarse small
+ * viewports, with `?mobile=1/0` override & manual Desktop/Mobile switch).
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+.mobile-only { display: none; }
+.sc-mobile-stage { display: block; }
+
+body.is-mobile {
+  overflow: hidden;
+  height: 100vh;
+  height: 100dvh;
+  width: 100vw;
+  width: 100dvw;
+  background: #fdfcf8;
+  overscroll-behavior: none;
+}
+body.is-mobile.is-theme-night {
+  background: #0a1421;
+}
+
+/* Hide desktop chrome & outer containers in mobile full-screen chart mode */
+body.is-mobile .app-header,
+body.is-mobile #desktop-ribbon,
+body.is-mobile #desktop-toolbar,
+body.is-mobile #desktop-lower-grid {
+  display: none !important;
+}
+body.is-mobile .sc-main {
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  gap: 0;
+}
+body.is-mobile .mobile-only {
+  display: flex;
+}
+body.is-mobile .sc-mobile-backdrop[hidden],
+body.is-mobile .sc-mobile-sel[hidden] {
+  display: none !important;
+}
+
+/* ── Mobile Stage: Native Landscape vs. Auto-Rotated 90° Landscape in Portrait ── */
+body.is-mobile #mobile-stage {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  overflow: hidden;
+  background: #fdfcf8;
+  color: #11161c;
+  box-sizing: border-box;
+}
+body.is-mobile.is-theme-night #mobile-stage {
+  background: #0a1421;
+  color: #e8eef5;
+}
+
+/* Physical Landscape phone: SHA along long horizontal axis, Dec along short vertical axis.
+   Reserve 56px on the right edge (plus safe-area-inset) for Android ◁ ○ □ nav buttons! */
+body.is-mobile.is-mobile-landscape #mobile-stage {
+  inset: 0;
+  width: 100vw;
+  width: 100dvw;
+  height: 100vh;
+  height: 100dvh;
+  transform: none;
+  padding-top: max(env(safe-area-inset-top, 0px), 3px);
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px);
+  padding-left: max(env(safe-area-inset-left, 0px), 4px);
+  padding-right: max(env(safe-area-inset-right, 0px), 56px);
+}
+
+/* Physical Portrait phone: rotate stage 90° CW so SHA runs along the phone's long axis
+   and Dec along the short axis automatically! Physical bottom (Android ◁ ○ □ bar) maps to
+   the rotated stage's right edge -> reserve 56px on right; physical top (notch/status) -> left. */
+body.is-mobile.is-mobile-portrait #mobile-stage {
+  top: 0;
+  left: 100vw;
+  left: 100dvw;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  height: 100dvw;
+  transform: rotate(90deg);
+  transform-origin: 0 0;
+  padding-top: max(env(safe-area-inset-right, 0px), 3px);
+  padding-bottom: max(env(safe-area-inset-left, 0px), 3px);
+  padding-left: max(env(safe-area-inset-top, 0px), 8px);
+  padding-right: max(env(safe-area-inset-bottom, 0px), 56px);
+}
+
+/* ── Slim Mobile Left Action Rail (Hamburger + Moon/Horizon/Zoom/Fullscreen) ── */
+.sc-mobile-rail {
+  width: 46px;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 3px;
+  gap: 3px;
+  background: rgba(244, 237, 224, 0.96);
+  border-right: 1px solid #c5b69b;
+  z-index: 30;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.sc-mobile-rail::-webkit-scrollbar { display: none; }
+
+body.is-mobile.is-theme-night .sc-mobile-rail {
+  background: rgba(11, 24, 40, 0.96);
+  border-right-color: #27405c;
+}
+
+.mob-rail-btn {
+  width: 38px;
+  height: 36px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  border: 1px solid #bfb196;
+  background: #fffdf8;
+  color: #102437;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.mob-rail-btn:active { transform: scale(0.94); background: #e8dcc4; }
+.mob-rail-btn.mob-hamburger {
+  background: #102437;
+  color: #fffaf0;
+  border-color: #c99d49;
+}
+.mob-rail-btn.mob-rail-txt {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+body.is-mobile.is-theme-night .mob-rail-btn {
+  background: #132840;
+  color: #e6eff8;
+  border-color: #345274;
+}
+body.is-mobile.is-theme-night .mob-rail-btn:active { background: #1e3b5c; }
+body.is-mobile.is-theme-night .mob-rail-btn.mob-hamburger {
+  background: #d9b061;
+  color: #0b1828;
+  border-color: #f3d48c;
+}
+
+.mob-rail-sep {
+  width: 24px;
+  height: 1px;
+  background: rgba(120, 110, 90, 0.35);
+  flex-shrink: 0;
+}
+body.is-mobile.is-theme-night .mob-rail-sep {
+  background: rgba(132, 174, 214, 0.25);
+}
+
+/* ── Full-Screen Star Chart Plate Inside Mobile Stage ── */
+body.is-mobile #chart-plate {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+body.is-mobile .sc-plate-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 10px 0;
+  min-height: 19px;
+  flex-shrink: 0;
+}
+body.is-mobile .sc-plate-title {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+body.is-mobile .sc-plate-meta-left { gap: 8px; }
+body.is-mobile .sc-stamp { font-size: 10px; }
+body.is-mobile .sc-plate-meta-right { display: none; }
+body.is-mobile .sc-mobile-hud { display: none !important; }
+body.is-mobile .sc-viewport {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+body.is-mobile .sc-svg {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+body.is-mobile .sc-tooltip {
+  display: none !important;
+}
+
+/* ── Compact Floating Top-Center UTC/GHA Status Pill on Mobile ── */
+.sc-mobile-hud {
+  position: absolute;
+  top: 4px;
+  left: 54px;
+  z-index: 28;
+  pointer-events: none;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(253, 252, 248, 0.86);
+  color: #102437;
+  border: 1px solid rgba(16, 36, 55, 0.25);
+  backdrop-filter: blur(4px);
+  white-space: nowrap;
+}
+body.is-mobile.is-theme-night .sc-mobile-hud {
+  background: rgba(10, 20, 33, 0.84);
+  color: #d8e6f4;
+  border-color: rgba(132, 174, 214, 0.35);
+}
+
+/* ── Compact Floating Selection Chip (shown on tap in mobile view) ── */
+.sc-mobile-sel {
+  position: absolute;
+  bottom: 8px;
+  left: 54px;
+  right: 64px;
+  max-width: 520px;
+  z-index: 32;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(16, 36, 55, 0.94);
+  color: #fffaf0;
+  border: 1.4px solid #d9b061;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+  font-size: 11.5px;
+}
+.mob-sel-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+.mob-sel-btn {
+  flex-shrink: 0;
+  background: #e0b869;
+  color: #0d1d2e;
+  border: none;
+  border-radius: 5px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mob-sel-x {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: #d4e0ea;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 2px 5px;
+  cursor: pointer;
+}
+
+/* ── Mobile Hamburger Slide-Over Drawer (inherits #mobile-stage landscape orientation!) ── */
+.sc-mobile-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: rgba(5, 12, 20, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.sc-mobile-drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(86%, 600px);
+  max-width: calc(100% - 58px);
+  z-index: 60;
+  flex-direction: column;
+  background: #f8f3e9;
+  color: var(--ink);
+  border-right: 2px solid #c99d49;
+  box-shadow: 8px 0 28px rgba(0, 0, 0, 0.38);
+  transform: translateX(-105%);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.sc-mobile-drawer.is-open {
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+/* Dark Night-Vision Drawer Styling when Night Sky theme is active */
+body.is-mobile.is-theme-night .sc-mobile-drawer {
+  background: #0d1b2c;
+  color: #e4edf6;
+  border-right-color: #c99d49;
+}
+body.is-mobile.is-theme-night .mob-drawer-tabs {
+  background: #0a1421;
+  border-bottom-color: #27405c;
+}
+body.is-mobile.is-theme-night .mob-tab-btn {
+  color: #9cb8d6;
+}
+body.is-mobile.is-theme-night .mob-tab-btn.active {
+  background: #13253a;
+  color: #fff6df;
+  border-bottom-color: #e0b869;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .ctrl-group,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-observer-bar,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-rotate-row,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-region-pills,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-panel {
+  background: #122236;
+  border-color: #2a4463;
+  color: #e4edf6;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .ctrl-title,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-panel-desc,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-rot-span,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-insp-sub,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-insp-dl dt,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-footnote {
+  color: #9bb7d4;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer h3,
+body.is-mobile.is-theme-night .sc-mobile-drawer h4,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-insp-dl dd,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-ss-name {
+  color: #f4f7fb;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-panel-head {
+  border-bottom-color: #2a4463;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .chk-pill,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-mini-btn,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-tbtn,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-region-btn,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-rot-ctrl,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-rot-val,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-obs-inputs label,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-dt-inputs input,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-rate-sel,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-search,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-sel,
+body.is-mobile.is-theme-night .sc-mobile-drawer .seg-toggle,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-ss-card,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-table-wrap,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-insp-note {
+  background: #0b1726;
+  border-color: #345274;
+  color: #e6eff8;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-obs-inputs input,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-obs-inputs select,
+body.is-mobile.is-theme-night .sc-mobile-drawer .seg-btn,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-ss-coords {
+  color: #e6eff8;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .seg-btn.active {
+  background: #d9b061;
+  color: #0a1421;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-obs-readout,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-ss-sub {
+  color: #7cc4ff;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-star-table thead th {
+  background: #152940;
+  color: #f4d282;
+  border-bottom-color: #345274;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-star-table tbody td {
+  border-bottom-color: #1f3652;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-star-table tbody tr:hover {
+  background: #19314d;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-star-table tbody tr.is-selected {
+  background: #3a232b;
+}
+
+.mob-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, #0c1c2c 0%, var(--navy) 100%);
+  color: #fffaf0;
+  border-bottom: 2px solid #c99d49;
+  flex-shrink: 0;
+}
+.mob-drawer-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-family: var(--font-serif);
+  font-size: 14.5px;
+}
+.mob-drawer-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+}
+.mob-drawer-links a,
+.mob-link-btn {
+  color: #f3d796;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(217, 176, 97, 0.55);
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-weight: 700;
+  font-size: 11px;
+  cursor: pointer;
+}
+.mob-drawer-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mob-drawer-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #e9e0cc;
+  border-bottom: 1.5px solid #c5b89e;
+  flex-shrink: 0;
+}
+.mob-tab-btn {
+  border: none;
+  background: transparent;
+  color: var(--navy);
+  padding: 8px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+}
+.mob-tab-btn.active {
+  background: #fcf9f3;
+  color: var(--navy);
+  border-bottom-color: var(--coral);
+}
+
+.mob-drawer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 12px 18px;
+}
+.mob-tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mob-tab-pane[hidden] { display: none !important; }
+
+/* Make docked desktop control blocks compact & crisp inside the mobile drawer */
+.sc-mobile-drawer .ctrl-group,
+.sc-mobile-drawer .sc-observer-bar,
+.sc-mobile-drawer .sc-rotate-row,
+.sc-mobile-drawer .preset-bar {
+  background: #fffdf8;
+  border: 1px solid #cfc2aa;
+  border-radius: 7px;
+  padding: 8px 10px;
+  margin: 0;
+}
+.sc-mobile-drawer .preset-bar {
+  background: #142b42;
+  border-color: #2c4a6b;
+}
+.sc-mobile-drawer .preset-inner,
+.sc-mobile-drawer .sc-obs-inner {
+  padding: 0;
+  max-width: none;
+}
+.sc-mobile-drawer .sc-rotate-row {
+  border-top: 1px solid #cfc2aa;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.sc-mobile-drawer .sc-rot-span {
+  margin-left: 0;
+}
+.sc-mobile-drawer .sc-panel {
+  padding: 8px 10px;
+  box-shadow: none;
+}
+.sc-mobile-drawer .sc-ss-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.sc-mobile-drawer .sc-inspector-panel {
+  position: static;
+}
+.sc-mobile-drawer .sc-table-wrap {
+  max-height: 210px;
+}
+.sc-mobile-drawer .sc-region-pills {
+  background: #fffdf8;
+  border: 1px solid #cfc2aa;
+  border-radius: 7px;
+  padding: 8px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.sc-mobile-drawer .sc-region-pills::before {
+  content: "QUICK SKY REGIONS";
+  width: 100%;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  margin-bottom: 2px;
+}
+
 /* ── PRINT STYLESHEET ──────────────────────────────────────────────────────── */
 @media print {
   body { background: #ffffff; }

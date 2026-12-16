@@ -1,42 +1,52 @@
 # Celestial Navigation Lab — Handoff Documentation
 
 **Workspace:** `c:\Users\mjmrp\starpath`  
-**Status:** Complete, verified **Starpath Form 104 (Pub. 229)** interactive web app (zero dependencies, zero build step, offline-capable).  
+**Status:** Complete, verified 3-tool celestial navigation suite — **Starpath Form 104 (Pub. 229)** (`index.html`), **Clearing the Lunar Distance (Stark Tables)** (`lunar.html`), and **Interactive USNO Navigational Star Chart** (`starchart.html`) — zero dependencies, zero build step, offline-capable, mobile-ready.  
 **Agent entrypoint:** [`AGENTS.md`](AGENTS.md) *(automatically discovered and loaded by Antigravity and compatible agents; links here for full details)*.  
-**GitHub repository:** https://github.com/marcuscarausius/starpath-celnav (**Private**, branch `main`, owner `marcuscarausius` / `marcuscarausius@gmail.com`).
+**GitHub repository:** https://github.com/marcuscarausius/starpath-celnav (**Public**, branch `main`, owner `marcuscarausius` / `marcuscarausius@gmail.com`).  
+**Live GitHub Pages:** https://marcuscarausius.github.io/starpath-celnav/
 
 ---
 
 ## 1. Project Purpose & Primary References
 
-An educational, pure-JavaScript celestial navigation web app that replicates the **Starpath Work Forms** workflow while transparently displaying and executing the **exact mathematical formulae precomputed into the printed tables** (*Nautical Almanac* and *Pub. 229*).
+An educational, pure-JavaScript celestial navigation web suite that replicates official paper workflows (*Starpath Work Forms*, *Bruce Stark's Lunar Distance Tables*, and the *USNO Navigational Star Chart*) while transparently computing and exposing the **exact astronomical ephemeris and spherical trigonometry** behind printed *Nautical Almanac* and *Pub. 229* tables.
 
 - **Book & Companion Site:** https://www.starpath.com/celnavbook/ (*Celestial Navigation* by David Burch)
 - **Work Forms PDF (9 pages):** https://www.starpath.com/downloads/Starpath_Work_Forms.pdf
+- **USNO Navigational Star Chart PDF:** https://aa.usno.navy.mil/downloads/navstarchart.pdf
+- **Star Names / Nautical Almanac Figure 4 Index:** https://davidburchnavigation.blogspot.com/2019/02/star-names.html
+- **Lunar Distance Method:** Bruce Stark, *Tables for Clearing the Lunar Distance and Finding Universal Time by Sextant Observation* (Pages 1–3)
 
-### Inventory of Forms in `Starpath_Work_Forms.pdf`
-| PDF Page | Form | Description | Status |
+### Implemented Pages & Starpath Form Inventory
+| Source / Page | Form / Tool | Description | Status |
 |---|---|---|---|
-| p. 1 | Cover | Table of contents | Reference |
-| p. 2 | **Form 104** | All sights, using Pub. 249 or Pub. 229 *(simplified here to Pub. 229)* | **Implemented** (`index.html`) |
-| p. 3 | **Form 106** | All sights, using NAO (concise sight reduction) tables | Not started |
-| p. 4 | **Form 108** | All bodies, Almanac, and NAO tables (combined) | Not started |
-| p. 5 | **Form 117** | Short forms for LAN and Polaris sights | Not started |
-| p. 6 | **Form 109** | Solar Index Correction (12 sights, on/off arc + SD check) | Not started |
-| p. 7 | **Form 107** | Latitude at LAN (Local Apparent Noon) | Not started |
-| p. 8 | **Form 110** | Latitude by Polaris (`a0`, `a1`, `a2` tables) | Not started |
-| p. 9 | **Form 111** | Pub. 249, Vol. 1 Selected Stars | Not started |
+| `Starpath_Work_Forms.pdf` p. 2 | **Form 104** | All sights, using Pub. 229 (0.1′ precision, Bessel DSD) | **Implemented** (`index.html`) |
+| Bruce Stark Tables pp. 1–3 | **Lunar Distance** | Clearing the Lunar Distance (Tables K, 1–8, G, WWP/WWRef) | **Implemented** (`lunar.html`) |
+| USNO `navstarchart.pdf` + Fig. 4 | **Navigational Star Chart** | Interactive 57 stars + Polaris, live Sun/Moon phase/4 planets, circular rotation, mobile landscape + Hamburger drawer | **Implemented** (`starchart.html`) |
+| `Starpath_Work_Forms.pdf` p. 3 | **Form 106** | All sights, using NAO (concise sight reduction) tables | Not started |
+| `Starpath_Work_Forms.pdf` p. 4 | **Form 108** | All bodies, Almanac, and NAO tables (combined) | Not started |
+| `Starpath_Work_Forms.pdf` p. 5 | **Form 117** | Short forms for LAN and Polaris sights | Not started |
+| `Starpath_Work_Forms.pdf` p. 6 | **Form 109** | Solar Index Correction (12 sights, on/off arc + SD check) | Not started |
+| `Starpath_Work_Forms.pdf` p. 7 | **Form 107** | Latitude at LAN (Local Apparent Noon) | Not started |
+| `Starpath_Work_Forms.pdf` p. 8 | **Form 110** | Latitude by Polaris (`a0`, `a1`, `a2` tables) | Not started |
+| `Starpath_Work_Forms.pdf` p. 9 | **Form 111** | Pub. 249, Vol. 1 Selected Stars | Not started |
 
 ---
 
-## 2. GitHub Repository & Git Configuration
+## 2. GitHub Repository, Git Configuration & GitHub Pages
 
 - **Web URL:** https://github.com/marcuscarausius/starpath-celnav
 - **HTTPS Remote (`origin`):** `https://github.com/marcuscarausius/starpath-celnav.git`
-- **Visibility:** Private (`defaultBranch: main`)
+- **Visibility:** Public (`defaultBranch: main`)
+- **GitHub Pages:** Enabled (`build_type: "legacy"`, source `main` `/`, HTTPS enforced):
+  - https://marcuscarausius.github.io/starpath-celnav/ (`index.html`)
+  - https://marcuscarausius.github.io/starpath-celnav/lunar.html
+  - https://marcuscarausius.github.io/starpath-celnav/starchart.html
+  - Pushing to `origin main` automatically triggers the `pages-build-deployment` workflow; verify via `gh api repos/marcuscarausius/starpath-celnav/pages/builds/latest`.
 - **Account / Email:** `marcuscarausius` (`marcuscarausius@gmail.com`, verified primary)
-- **GitHub CLI (`gh`):** Version `2.106.1` installed via `winget` at `C:\Program Files\GitHub CLI\gh.exe` (protocol: `https`, authenticated as `marcuscarausius`).
-- **Identity isolation:** The machine's global Git config is assigned to a separate account. **Always** use repo-local (`--local`) settings inside `c:\Users\mjmrp\starpath` — never run `git config --global`.
+- **GitHub CLI (`gh`):** Installed at `C:\Program Files\GitHub CLI\gh.exe` (protocol: `https`, authenticated as `marcuscarausius`).
+- **Identity isolation:** The machine's global Git config belongs to a separate account. **Always** use repo-local (`--local`) settings inside `c:\Users\mjmrp\starpath` — never run `git config --global`.
 - **Re-applying repo-local config on a fresh clone (PowerShell 5.1):**
   ```powershell
   git config --local user.name "marcuscarausius"
@@ -57,42 +67,50 @@ An educational, pure-JavaScript celestial navigation web app that replicates the
   # Serves at http://127.0.0.1:8080/ (override port via PORT env var)
   ```
   *Windows sandbox note:* On Windows, an agent-started server inside a sandbox is unreachable from the user's browser or separate subagents; start `server.js` outside the sandbox when browser preview is needed.
-- **Option B — Direct Offline File:** Double-click `index.html` (`file:///c:/Users/mjmrp/starpath/index.html`). No ES modules, no `fetch()`, and no external CDN assets are used, so `file://` works identically to `http://`.
+- **Option B — Direct Offline File:** Double-click `index.html`, `lunar.html`, or `starchart.html`. No ES modules, no `fetch()`, and no external CDN assets are used, so `file://` works identically to `http://`.
 
 ### Automated Verification
 ```powershell
 node --check c:\Users\mjmrp\starpath\js\app.js
-node --check c:\Users\mjmrp\starpath\js\formulaDocs.js
+node --check c:\Users\mjmrp\starpath\js\lunarApp.js
+node --check c:\Users\mjmrp\starpath\js\starChartApp.js
 node c:\Users\mjmrp\starpath\tests\verify.mjs
+node c:\Users\mjmrp\starpath\tests\verifyLunar.mjs
+node c:\Users\mjmrp\starpath\tests\verifyStarChart.mjs
 ```
-- **Current result:** `59 passed, 0 failed`.
-- `tests/verify.mjs` loads the browser scripts into Node's global context via `node:vm` and verifies:
+- **`tests/verify.mjs` (`60 passed, 0 failed`):**
   1. Sidereal Time (Meeus Ex. 12.a, `1987-04-10 0h UT`): GMST `0.00001′`, GAST `0.00040′`
   2. Sun (Meeus Ex. 25.a, `1992-10-13 0h TD`): RA `0.071′`, Dec `0.025′`, $R$ `0.00005 AU`
   3. Moon (Meeus Ex. 47.a, `1992-04-12 0h TD`): $\lambda, \beta$ `< 0.00001°`, distance `15 m`, HP `0.0006′`
   4. Venus (Meeus Ex. 33.a, `1992-12-20 0h TD`): RA `0.109′`, Dec `0.036′`, dist `0.00015 AU`
-  5. Dip (`0.97′√ft` & `1.76′√m` parity), Bennett refraction (`10°`, `45°`, `90°`), Moon exact tangent-ray vs two-step augmented SD + PA (`0.00000′` across `5°–88°`, LL & UL), and exact NA two-part split sum
-  6. PZX triangle special cases, South/East `Zn` rules, high-altitude Pub. 229 Bessel `DSD` lift, analytic curvature theorem $\partial^2 H_c / \partial \delta^2 = -\tan(H_c)\sin^2(q)$ (`0.00000′/deg²` error vs finite difference), and equator crossing (`d0 = 0°`)
-  7. Star catalog count (`33`) & Polaris precession in 2026
-  8. All 6 worked presets above horizon (`12°–85°`) + 3-star least-squares twilight fix accuracy (`< 1 nm` of true position)
+  5. Dip (`0.97′√ft` & `1.76′√m`), Bennett refraction (`10°`, `45°`, `90°`), Moon exact tangent-ray vs. two-step augmented SD + PA (`0.00000′` across `5°–88°`, LL & UL), and exact NA two-part split sum
+  6. PZX triangle special cases, South/East `Zn` rules, high-altitude Pub. 229 Bessel `DSD` lift, analytic curvature theorem $\partial^2 H_c / \partial \delta^2 = -\tan(H_c)\sin^2(q)$, and equator crossing
+  7. Complete star catalog (`58` stars: 57 Almanac + Polaris, `41` Pub. 249 Vol. 1 underlined) & Polaris precession in 2026
+  8. All 6 Form 104 presets above horizon (`12°–85°`) + 3-star least-squares twilight fix accuracy (`< 1 nm`)
+- **`tests/verifyLunar.mjs` (`70 passed, 0 failed`):**
+  1. Stark `Table K`, Gaussian `G`, `Table 7`, `Table 8`, `log Dec` round-trips & published benchmarks
+  2. `Table 2` + `Table 3` zero-shift $Q$ identity & `WWP`/`WWRef` exact inverse
+  3. `Table 6` low-altitude oblique contraction & Page 3 time-adjustment interpolation
+  4. All 6 worked 2026 lunar presets clearing within `0.10′` and recovering planted watch error within `15 s`
+  5. Static DOM ID audit (198 IDs) & Windows monochrome Aries check
+- **`tests/verifyStarChart.mjs` (`37 passed, 0 failed`):**
+  1. All 57 Almanac stars precessed to 2016 match David Burch Figure 4 SHA (`≤ 0.51°`) and Dec (`≤ 0.50°`), plus unique numbers `0..57` and `41` Pub. 249 flags
+  2. All 50 USNO constellations (277 line segments) resolve cleanly & all 58 stars have explicit label layout offsets
+  3. Exact `0.00000°` ephemeris parity with `CelNav.Ephemeris.getAlmanacData` for Sun, Moon, Venus, Mars, Jupiter, Saturn, Sirius, and Elnath
+  4. Lunar phase illumination, waxing/waning, bright-limb P.A. χ across New / First Quarter / Full / Last Quarter, and NaN-free SVG paths
+  5. Planetary magnitude, conjunction geometry, Observer Zenith (`90.00000°`), standard & circularly rotated (`leftSha = 197°`) Ecliptic and Observer Horizon curves (`0.00000°` max `|Hc|`)
+  6. Static DOM ID audit (`101` IDs in `starChartApp.js` vs `starchart.html`) & Windows monochrome Aries check
 
 ---
 
 ## 4. Architecture & Coding Conventions
 
 - **Zero-dependency offline pattern:** Every JS file is an IIFE accepting `(typeof globalThis !== 'undefined' ? globalThis : window)` and attaching onto `globalThis.CelNav.<Module>`.
-- **Why not `<script type="module">`?** So `index.html` runs both via `file://` without CORS errors and inside `node:vm` tests without a bundler.
-- **Required `<script defer>` load order** (in `index.html`):
-  1. `js/mathUtils.js` → `CelNav.MathUtil`
-  2. `js/stars.js` → `CelNav.STARS`
-  3. `js/ephemeris.js` → `CelNav.Ephemeris` *(depends on `MathUtil`, `STARS`)*
-  4. `js/corrections.js` → `CelNav.Corrections` *(depends on `MathUtil`)*
-  5. `js/sightReduction.js` → `CelNav.SightReduction` *(depends on `MathUtil`)*
-  6. `js/tableGen.js` → `CelNav.TableGen` *(depends on `MathUtil`, `Ephemeris`, `Corrections`, `SightReduction`)*
-  7. `js/diagrams.js` → `CelNav.Diagrams` *(depends on `MathUtil`, `SightReduction`)*
-  8. `js/formulaDocs.js` → `CelNav.FormulaDocs` *(depends on `MathUtil`, `TableGen`)*
-  9. `js/presets.js` → `CelNav.Presets` *(depends on `MathUtil`, `Ephemeris`, `Corrections`, `SightReduction`)*
-  10. `js/app.js` → Form 104 page controller *(boots on `DOMContentLoaded`)*
+- **Why not `<script type="module">`?** So every page runs both via `file://` without CORS errors and inside `node:vm` tests without a bundler.
+- **Required `<script defer>` load orders:**
+  - `index.html`: `mathUtils` → `stars` → `ephemeris` → `corrections` → `sightReduction` → `tableGen` → `diagrams` → `formulaDocs` → `presets` → `app`
+  - `lunar.html`: `mathUtils` → `stars` → `ephemeris` → `corrections` → `sightReduction` → `lunarEngine` → `lunarTableGen` → `lunarFormulaDocs` → `lunarDiagrams` → `lunarPresets` → `lunarApp`
+  - `starchart.html`: `mathUtils` → `stars` → `ephemeris` → `sightReduction` → `starChartData` → `starChartEngine` → `starChartApp`
 - **Offline typography & math:** Uses stacked CSS fractions (`.mfrac > .mnum + .mden`) and system serif/sans/mono stacks (`Georgia`, `Segoe UI`, `Cascadia Mono` / `Consolas`) — no external KaTeX or font CDNs.
 - **Unicode symbol quirk on Windows:** Always write Aries as `♈&#xFE0E;` (with U+FE0E text variation selector) in HTML strings so Windows renders monochrome ink rather than a purple emoji.
 
@@ -102,96 +120,75 @@ node c:\Users\mjmrp\starpath\tests\verify.mjs
 
 | File | Scope | Key Exports / Responsibilities |
 |---|---|---|
-| `AGENTS.md` | Agent entrypoint | Auto-loaded always-on workspace instructions, GitHub identity rules, architecture constraints, UX conventions, verification commands. |
-| `HANDOFF.md` | Deep reference | This file — module APIs, math notes, PDF form inventory, multi-form expansion blueprint, polish backlog. |
-| `README.md` | Overview | User-facing project overview, features, quick start, and repository links. |
+| `AGENTS.md` | Agent entrypoint | Auto-loaded always-on workspace instructions, GitHub/Pages rules, architecture constraints, UX conventions, verification commands. |
+| `HANDOFF.md` | Deep reference | This file — module APIs across all 3 pages, math notes, PDF form inventory, roadmap. |
+| `README.md` | Overview | User-facing project overview, live GitHub Pages links, features, quick start, test commands. |
 | `.gitignore` | Git hygiene | Ignores OS/editor files, logs, temp folders, and `.env*`. |
-| `index.html` | Form 104 UI | Header (`A−/100%/A+`, Add LOP, Print), preset bar, control ribbon, sticky Color Key + jump links, Guided Sections `1`, `2`, `3`, `4–6` (acronym headers + Form 104 boxes + inline formula tether divs), accuracy comparison strip, side-by-side Visual Lab (`#sec-visuals`). |
-| `styles.css` | Theme & layout | Archival maritime paper/navy palette, 4-category source colors (`--c-ext-*`, `--c-tbl-*`, `--c-calc-*`, `--c-copy-*`), responsive `rem`-based grids, Compact mode (`body.is-compact`), inline `.fcard` styling, SVG diagram styles, `@media print` stylesheet. |
 | `server.js` | Dev server | Minimal Node static HTTP server bound to `127.0.0.1:8080` with path-traversal guard. |
+| `styles.css` | Shared base CSS | Archival maritime paper/navy palette, 4-category source colors (`--c-ext-*`, `--c-tbl-*`, `--c-calc-*`, `--c-copy-*`), `.btn-nav-link`, responsive `rem` grids, Compact mode, `.fcard`, SVG diagram styles, `@media print`. |
 | `js/mathUtils.js` | **Shared core** | `sinD/cosD/tanD/asinD/acosD/atan2D`, `wrap360`, `wrap180`, `roundTo`, `degToDM`, `degToDM360`, `dmToDeg`, `fmtMin`, `fmtSignedMin`, `fmtDM`, `fmtDM360`, `fmtHMS`, `computeUTC`, `secToHMS`, `num`, `pad2`, `formatReadableDate`. |
-| `js/stars.js` | **Shared core** | Array of 33 Hipparcos J2000 stars (all 21 1st-mag stars + Polaris + major 2nd-mag stars) with `{ no, name, bayer, mag, raDeg, decDeg, pmRaMas, pmDecMas }`. |
+| `js/stars.js` | **Shared core** | Complete verified SIMBAD / Hipparcos J2000.0 catalog of all **57 Nautical Almanac Selected Stars (#1–#57) + Polaris (#0)** with `{ no, name, bayer, constellation, mag, magLabel?, magTier, pub249, raDeg, decDeg, pmRaMas, pmDecMas }`. |
 | `js/ephemeris.js` | **Shared core** | `julianDate`, `deltaT`, `nutationAndObliquity`, `siderealTime`, `eclipticToEquatorial`, `sunPosition`, `moonPosition` (60+60 ELP terms), `heliocentricJ2000`, `solveKepler`, `planetPosition`, `precessEquatorialJ2000`, `applyNutationAndAberration`, `starPosition`, `getAlmanacData`, `signedDecRate`. |
 | `js/corrections.js` | **Shared core** | `computeDip`, `computeRefraction` (Bennett + Table A4 T/P), `computeAltitudeCorrections` (Sun/Moon/Planet/Star + exact Moon tangent-ray & NA two-part split), `computeIncrements` (3 base rates + `m+0.5` midpoint toggle). |
-| `js/sightReduction.js` | **Shared core** | `chooseAssumedPosition`, `solvePZX`, `zToZn`, `computeSightReductionTables` (returns both `.pub229` and `.pub249`), `computeIntercept`, `moveAlongBearing`, `computeFix` (2D least-squares normal equations + RMS cocked-hat error). |
-| `js/tableGen.js` | **Shared core** | Mini-replica HTML tables generated live from the math engines: `renderDipTable`, `renderDailyPageTable`, `renderYellowPagesTable`, `renderAltCorrTable`, `renderSightReductionTable`. |
-| `js/diagrams.js` | **Shared core** | `renderPlottingSheet` (Mercator SVG, AP LOP, Direct-DR LOP, exact equal-altitude spherical circle arc, saved multi-sight Fix) & `renderPZXSphere` (3D orthographic SVG rotatable via `viewAz`/`viewEl`). |
-| `js/formulaDocs.js` | Form 104 docs | `renderBox1Formulas`, `renderBox2Formulas`, `renderBox3Formulas`, `renderBottomFormulas` — builds `.fcard` HTML tagged `1a`–`6a` with live substituted values and foldable `<details class="tbl-fold">` mini-tables. |
-| `js/presets.js` | Form 104 data | `synthesizeHs` (inverts Dip + Alt Corrections from a known true ship position) + `getPresets()` (`sun-morning`, `moon-ul`, `venus-pm`, `high-alt-dsd`, `canopus-south`, `star-fix-pack`). |
-| `js/app.js` | Form 104 ctrl | Manages `state`, Formula/Manual/Hybrid per-section modes, `Guided`/`Compact` mode, `<details>` open-state preservation across live updates, dynamic SVG flow arrows, `data-flink` hover/click highlighting, Color Key spotlighting, `localStorage` font scale, 3D sphere drag, Fix Log. |
-| `tests/verify.mjs` | Test suite | 59 automated mathematical & preset sanity checks. |
+| `js/sightReduction.js` | **Shared core** | `chooseAssumedPosition`, `solvePZX`, `zToZn`, `computeSightReductionTables` (`.pub229` & `.pub249`), `computeIntercept`, `moveAlongBearing`, `computeFix` (2D least-squares + RMS cocked-hat). |
+| `js/tableGen.js` | **Shared core** | Mini-replica HTML tables for Form 104: `renderDipTable`, `renderDailyPageTable`, `renderYellowPagesTable`, `renderAltCorrTable`, `renderSightReductionTable`. |
+| `js/diagrams.js` | **Shared core** | `renderPlottingSheet` (Mercator SVG, AP/DR LOPs, equal-altitude circle, Fix Log) & `renderPZXSphere` (3D rotatable orthographic SVG). |
+| `index.html`, `js/formulaDocs.js`, `js/presets.js`, `js/app.js` | **Form 104 Lab** | Guided/Compact Form 104 (Pub. 229) UI, linked formula cards `1a`–`6a`, 6 worked presets, Fix Log, SVG flow arrows, Color Key spotlighting. |
+| `lunar.html`, `lunar.css`, `js/lunarEngine.js`, `js/lunarTableGen.js`, `js/lunarFormulaDocs.js`, `js/lunarDiagrams.js`, `js/lunarPresets.js`, `js/lunarApp.js` | **Stark Lunar Lab** | Guided/Compact Bruce Stark Lunar Distance Forms (Pages 1–3), exact & Stark-rounded Tables K/1–8/G/WWP/WWRef/Table 6, 6 worked 2026 lunar presets, interactive lunar clearing diagrams. |
+| `starchart.html`, `starchart.css` | **Star Chart UI** | Interactive USNO Navigational Star Chart plate (desktop + auto-detected full-screen landscape mobile stage with `56px` Android nav-bar clearance & 3-tab Hamburger drawer), Auto/Paper/Night themes, Solar System strip, Inspector, Figure 4 table. |
+| `js/starChartData.js` | **Star Chart data** | 261 verified SIMBAD J2000 companion stars, 50 dashed USNO constellation stick-figure polylines, hand-tuned label offsets for all 58 stars, and 7 sky region presets. |
+| `js/starChartEngine.js` | **Star Chart engine** | `computeSkySnapshot`, `computeLunarPhase` (Meeus Ch. 48 illumination, age, bright-limb P.A. χ), `computePlanetMagnitude` (Meeus Ch. 41), `computeSolarElongation`, `buildMoonLitPath`, `renderMoonPhaseSvg`, `computeEclipticCurve`, `computeHorizonCurve`. |
+| `js/starChartApp.js` | **Star Chart ctrl** | Pointer-anchored wheel/pinch zoom (`1×–12×`), click-drag pan & continuous 360° circular horizontal rotation (`centerSha`), dynamic subdividing SHA/Dec rulers, St. Thomas Observer Horizon & GHA 0° defaults, live `prefers-color-scheme` Auto theme, zero-duplication mobile DOM docking & Hamburger drawer, Fullscreen + landscape lock. |
+| `tests/verify.mjs`, `tests/verifyLunar.mjs`, `tests/verifyStarChart.mjs` | **Test suites** | 167 automated mathematical, preset, constellation, lunar phase, rotation, and DOM ID verification checks. |
 
 ---
 
 ## 6. User-Validated Design Decisions (Do Not Regress!)
 
-These design choices came directly from iterative user feedback during this project and should be preserved on **Form 104** and carried over to any **new form pages**:
-
-1. **Large, high-contrast typography:** The user frequently views the app inside a wide/high-res IDE browser pane (~`1997×1866` CSS px scaled down on screen). `--base-px` is computed dynamically in `app.js` (`Math.max(17, Math.min(22, window.innerWidth * 0.0108)) * fontScale / 100`), with an `A− / 100% / A+` header control (`75%–160%`, saved to `localStorage` key `celnav_font_scale`). All box widths/heights and badges use `rem` units so zooming scales proportionally.
-2. **Full-width vertical guided layout (not a narrow sidebar):** Putting Form 104 in a single generous centered column (`max-width: 1620px`) prevents cramped text and lets formula cards sit immediately beneath their boxes.
-3. **Acronym decoder header above every section:** Keep authentic Starpath box abbreviations inside the boxes (so the user builds muscle memory for the real PDF), and spell out **every** abbreviation in a `<header class="acronym-header guided-only">` right above each group.
-4. **Formulae directly beneath matching boxes + synchronized highlighting:**
-   - Formula cards (`data-flink="1a"`, etc.) live directly below the boxes they govern inside `.formula-tether`.
-   - Matching callout pills (`.ctag`) sit inside the Form 104 cells.
-   - Hovering or clicking either a box or its card highlights both with `.hl-link` (coral outline).
-   - Badge text inside `.fcard-head` is intentionally short (`Table Formula`, `Calculation`, `Carried`) with `flex-wrap: wrap` and `.fcard-titles { flex: 1 1 10rem; }` so 3-column card headers stay on 1–2 crisp lines.
-5. **Four-category color-coded box provenance (color + left bar + icon glyph):**
-   - `src-ext` (`data-src="ext"`): **Green `◎`** — External Input (watch, sextant, DR, boat log, height of eye)
-   - `src-tbl` (`data-src="tbl"`): **Amber `ƒ`** — Table Lookup / Formula (*Nautical Almanac*, *Pub. 229*)
-   - `src-calc` (`data-src="calc"`): **Blue `=`** — Arithmetic Calculation on the form
-   - `src-copy` (`data-src="copy"`): **Lavender `↳`** — Copied / Carried Forward / Fixed Constant (`−30′` Moon UL)
-   - Always include the sticky **Color Key** bar with hover/click spotlighting (`filter-active filter-<type>`).
-6. **Guided vs. Compact Form 104 toggle:** `body.is-compact` hides `.guided-only` elements so all 6 boxes snap tightly together like the printed PDF. **Important:** `drawFlowArrows()` draws only *in-band* arrows (`HE → DIP`, `Z → Zn`) in Guided mode, and draws *cross-band* arrows (`HP → add corr`, `LHA → Box 4`, `Hc → Hc [A]`) **only** in Compact mode so arrows never slice over formula text.
-7. **Pub. 229 only in Form 104 UI:** Because Pub. 249 (Vols. 2–3) and Pub. 229 precompute the exact same two spherical-trigonometry equations from the same *Nautical Almanac*, the UI uses **Pub. 229** exclusively (`0.1′` / `0.1°` precision, Bessel `DSD`, full `0°–90°` declination range). Keep a concise explanatory note in card `5a`. (`SightReduction.computeSightReductionTables()` still computes `.pub249` for backwards compatibility with `tests/verify.mjs`.)
-8. **Preserve `<details>` state on input changes:** Call `captureDetailsState` / `restoreDetailsState` around formula-band `innerHTML` re-renders, and re-run `drawFlowArrows()` inside `<details>` `toggle` listeners.
+1. **Large, high-contrast desktop typography:** Dynamic `--base-px` (`Math.max(17, Math.min(22, window.innerWidth * 0.0108)) * fontScale / 100`) with `A− / 100% / A+` persisted in `localStorage` (`celnav_font_scale`). Mobile mode on `starchart.html` switches `--base-px` cleanly to `14px` for compact drawer legibility.
+2. **Full-width vertical guided layout (Form 104 & Lunar):** Single generous centered column (`max-width: 1620px`) with acronym headers above and visually linked formula cards (`.fcard`, `data-flink`) directly beneath matching boxes.
+3. **Four-category color-coded box provenance + sticky Color Key:** `src-ext` (`◎`), `src-tbl` (`ƒ`), `src-calc` (`=`), `src-copy` (`↳`) with hover/click spotlighting.
+4. **Guided vs. Compact toggle & arrow rule:** `body.is-compact` hides `.guided-only` elements; cross-band SVG flow arrows draw only in Compact mode.
+5. **Pub. 229 only on Form 104 UI:** `0.1′` precision, Bessel `DSD`, full `0°–90°` Dec (keeping `.pub249` math in `sightReduction.js` for tests).
+6. **Star Chart defaults & circular rotation (`starchart.html`):**
+   - **Observer Horizon** ON by default at **St. Thomas, USVI (`18.3° N, 64.9° W`)** and **GHA 0° Line** ON by default.
+   - **Circular horizontal rotation (`state.centerSha`):** Allows centering the Moon (`☾ Center Moon`), Observer Horizon (`⊕ Center Horizon`), Sun (`☉ Center Sun`), or any `0°–360°` SHA via slider/buttons or continuous drag past chart edges — keeping curves (`computeEclipticCurve`, `computeHorizonCurve`), grid, rulers, and constellations (like Pegasus's Great Square) completely seam-free.
+7. **Star Chart Mobile Full-Screen Landscape Mode & System Theme:**
+   - Detects phones automatically (`detectMobileDevice`, plus `?mobile=1/0` and manual `Desktop UI` / `Mobile Full-Screen` toggles).
+   - Displays **only** the Navigational Star Chart + `46px` left quick rail (`☰`, `☾`, `⊕`, `+`, `−`, `1×`, `⛶`) in landscape orientation (`SHA` along the long phone axis, `Dec` along the short axis), auto-rotating `90°` CW in portrait so it works immediately even before turning the phone, and reserving `max(env(safe-area-inset-*), 56px)` on the Android `◁ ○ □` nav-bar edge.
+   - Uses `prefers-color-scheme: dark` (`Auto` default) to pick **Night Sky** vs **USNO Paper** (including dark night-vision styling for the slide-over Hamburger drawer and `<meta name="theme-color">`).
+   - Uses **DOM docking** (`dockControlsForMode`) to move single-instance controls cleanly between desktop layout and the 3-tab mobile drawer (`Time & Epochs`, `Pos, Layers & Sky`, `Bodies & 57 Stars`) with zero duplicated IDs.
 
 ---
 
 ## 7. Key Mathematical Subtleties Already Handled
 
 - **`ΔT = TT − UT1`:** `siderealTime` evaluates Earth's rotation angle (`GMST`) using `jdUT`, while Sun/Moon/planets/nutation use `jde = jdUT + deltaT / 86400` (`69.2 s` plateau for `2017–2027`).
-- **Declination `d` sign convention (`signedDecRate`):** In the *Nautical Almanac*, `d` is `+` if `|Dec|` *increases* away from the equator and `−` if `|Dec|` *decreases* toward it (including equator crossings, where `d = −(|Dec_h| + |Dec_{h+1}|) × 60`).
-- **Exact Moon tangent-ray altitude correction:** $\sin(H_o - H_1) = \sin(\text{HP})(\cos H_1 \pm k)$ where $H_1 = H_a - R(H_a)$ and $k = 0.2725076$. Simultaneously captures parallax, semi-diameter, and augmentation with zero approximation. Decomposed into Form 104's two rows around `HP0 = 54.0'` (`tableShiftOffset = 1.9'` for `Ha ≥ 35°`, `0.3'` below) plus `−30.0'` for Upper Limb so `main + add + moonUlSub === totalCorrMin` to machine precision.
-- **Bessel Double Second Difference (`DSD`):** $\text{DSD} = d_{\text{upper}} - d_{\text{lower}}$ (stepping across the equator properly when `decWholeDeg === 0`). Because $\partial^2 H_c / \partial \delta^2 = -\tan(H_c)\sin^2(q) \le 0$ for $0^\circ < H_c < 90^\circ$, $\text{dsd corr.} = +\frac{n(1-n)}{4}\text{DSD}$ is always positive above the horizon.
-- **Singularity-free Azimuth Angle `Z`:** Uses `atan2D(cosDec * sinT, cosPhi * sinDec - sinPhi * cosDec * cosLHA)` with meridian angle $t \in [0^\circ, 180^\circ]$ so `Z` always lands safely in `[0°, 180°]` without `acos` roundoff near `0°` or `180°`.
-- **Planets:** Standish (1992) Table 1 elements (1800–2050 AD), Earth corrected from Earth-Moon barycenter using `moonPosition` (`1 / 82.30056`), 2-step light-time iteration (`τ = Δ / c`), Schlyter/Meeus 5:2 Jupiter–Saturn mutual perturbation terms, J2000 → date precession + nutation + aberration.
+- **Declination `d` sign convention (`signedDecRate`):** `+` when `|Dec|` increases away from the equator and `−` when decreasing toward or crossing the equator.
+- **Exact Moon tangent-ray altitude correction:** $\sin(H_o - H_1) = \sin(\text{HP})(\cos H_1 \pm k)$, $k = 0.2725076$, decomposed cleanly into Form 104's two rows + `−30.0′` UL shift.
+- **Bessel Double Second Difference (`DSD`):** Steps across equator cleanly at `decWholeDeg === 0`, matching analytic concavity $\partial^2 H_c / \partial \delta^2 = -\tan(H_c)\sin^2(q)$.
+- **Singularity-free Azimuth Angle `Z`:** Uses `atan2D` with meridian angle $t \in [0^\circ, 180^\circ]$.
+- **Moon phase & bright-limb orientation (`starChartEngine.js`):** Computes exact elongation $\psi$, selenocentric phase angle $i$, illuminated fraction $k = (1 + \cos i)/2$, and bright-limb position angle $\chi$ (Meeus Ch. 48 eq. 48.5); rotating the canonical top-lit SVG terminator by `−χ` points the Moon's illuminated limb directly toward the Sun on the rectangular sky chart (N = up, E = left, W = right).
+- **Circular rotation seam handling:** Curves sample monotonically across `u ∈ [0°, 360°]` from `leftSha = wrap360(centerSha − 180)` so `<polyline>` never draws a wrap-back line across the chart; constellation segments crossing `|x2 − x1| > WORLD_W / 2` split cleanly at both edges (`x = 0` and `x = WORLD_W`).
 
 ---
 
-## 8. Blueprint for Building Additional Starpath Form Pages
+## 8. Roadmap for Additional Starpath Form Pages
 
-The entire math layer (`mathUtils`, `stars`, `ephemeris`, `corrections`, `sightReduction`, `tableGen`, `diagrams`) is already decoupled from Form 104 DOM IDs.
+The shared math layer (`mathUtils`, `stars`, `ephemeris`, `corrections`, `sightReduction`, `tableGen`, `diagrams`) is decoupled from page DOM IDs and ready for further forms:
 
-### Recommended Multi-Page Structure (When Adding a 2nd Form)
-- Extract shared chrome/legend/formula-card/color-key rules from `styles.css` into `css/shared.css`, keeping form-specific box grids in `css/form104.css`, `css/form107.css`, etc.
-- Extract small shared UI helpers (`applyFontScale`, legend spotlighting, `data-flink` hover linking, `<details>` state preservation, top form-switcher nav bar) into `js/uiShared.js`.
-- Keep each page as a standalone HTML file (`index.html` or `form104.html`, `form107.html`, `form110.html`, `form109.html`, `form106.html`, etc.) with standard `<script defer>` tags so `file://` compatibility is preserved.
-
-### Easiest-to-Hardest Order for Next Forms
-1. **Form 109 — Solar Index Correction** *(zero new astronomy)*: 12-row on-arc/off-arc measurement table computing `IC = (off − on) / 2` and verifying observer consistency via `SD_check = (on + off) / 4` vs. live orbital `sunPosition(jde).sd`!
-2. **Form 107 — Latitude at LAN (Noon Sight)** *(reuses `Ephemeris`, `Corrections`, `TableGen`)*: Peak `Hs-max → Ha → Ho → z = 90° − Ho`, Sun `Dec` at UTC of LAN, plus `Lat = |z ± Dec|` (plus **LAN prediction helper**: solve `GHA_sun(t) = Lon_W` via 2 Newton steps to predict exact UTC of meridian passage, and Form 117's `Lon at LAN = GHA_sun` with sensitivity note `1 min = 15′`!). Great accompanying SVG: meridian cross-section diagram showing Equator, Zenith, Horizon, `Dec`, `z`, and `Lat`.
-3. **Form 110 — Latitude by Polaris** *(needs small `computePolarisTerms` helper)*: Uses `GHA ♈︎ → LHA ♈︎` (already in `ephemeris.js`!), `Ho − 1° + a0 + a1 + a2`. Precompute the famous 3-term spherical expansion of Polaris's altitude around the North Celestial Pole (`p = 90° − δ ≈ 37.6′`):
-   $$\varphi \approx H_o - p\cos t + \frac{1}{2} p^2 \sin^2 t \tan H_o$$
-   shifted by `+1°` into `a0(LHA ♈︎)`, `a1(Lat, LHA ♈︎)`, and `a2(Month, LHA ♈︎)` so every table entry is positive — and compare directly against exact `solvePZX`!
+1. **Form 109 — Solar Index Correction:** 12-row on-arc/off-arc measurement table computing `IC = (off − on) / 2` and `SD_check = (on + off) / 4` vs. live `sunPosition(jde).sd`.
+2. **Form 107 — Latitude at LAN (Noon Sight):** Peak `Hs-max → Ha → Ho → z = 90° − Ho`, `Lat = |z ± Dec|`, plus 2-step Newton LAN UTC predictor and meridian cross-section SVG.
+3. **Form 110 — Latitude by Polaris:** `Ho − 1° + a0 + a1 + a2` spherical expansion around the North Celestial Pole compared against exact `solvePZX`.
 4. **Form 117 — Short LAN + Polaris Combined:** Compact single-sheet pairing Forms 107 & 110.
-5. **Form 106 / Form 108 — Concise NAO Sight Reduction Tables:** Decomposes the PZX triangle into **two right spherical triangles** using a dropped perpendicular from body `X` to the meridian (Napier's rules!), producing auxiliary angles `A, B, F, P, Z1, Z2` and interpolation corrections `C1, C2`. (Form 106 is the sight-reduction-only sheet; Form 108 prepends Boxes 1–3 from Form 104.)
-6. **Form 111 — Pub. 249 Vol. 1 (Selected Stars):** Precomputes the 7 best stars visible for integer `(Lat, LHA ♈︎)` and adds a precession/nutation correction note (`+1′–2′` per epoch offset).
+5. **Form 106 / Form 108 — Concise NAO Sight Reduction Tables:** Decomposes PZX into two right spherical triangles (Napier's rules: `A, B, F, P, Z1, Z2`, `C1, C2`).
+6. **Form 111 — Pub. 249 Vol. 1 (Selected Stars):** Precomputes the 7 best stars visible for integer `(Lat, LHA ♈︎)` using the 41 `pub249: true` stars already flagged in `js/stars.js`.
 
 ---
 
 ## 9. Known Minor Polish Items & Future Enhancements
 
-- **Plotting Sheet label nudge (`js/diagrams.js`):** On the `Sun LL` preset, the `→ Zn 85.2°` text slightly touches the dashed azimuth line near AP; offset it slightly perpendicular to the bearing ray (`pxU, pyU`).
-- **Complete the 57 Nautical Almanac Selected Stars (`js/stars.js`):** Currently holds 33 verified Hipparcos J2000 stars (all 21 1st-mag + Polaris + 11 key 2nd-mag). Adding the remaining 24 (verify exact Hipparcos J2000 coordinates + proper motions) completes the official Almanac list.
-- **Manual `a-Lon` editing:** In Manual Practice mode, `a-Lon` is still auto-chosen from GHA to yield integer `LHA`; allowing manual `a-Lon` entry lets learners practice the `00′ W / 60′ E` rule directly.
-- **Persistence / Export:** Persist `savedSights` Fix Log and current sight inputs in `localStorage` (and/or serialize into URL hash or JSON export) plus running-fix advancement (advance an earlier LOP along course & speed by `Δt` hours!).
-- **Venus phase defect & Moon oblateness:** Mentioned in notes/constants; optionally expose as diagnostic rows in `3c`.
-- **Git branching:** Baseline is committed on `main` (`origin` → `marcuscarausius/starpath-celnav`); consider using feature branches before refactoring shared CSS/JS across multiple forms.
-
----
-
-## 10. Starter Prompt for a Fresh Agent Conversation
-
-`AGENTS.md` is automatically loaded when a new conversation opens on `c:\Users\mjmrp\starpath`, so a short prompt suffices:
-
-> Check `HANDOFF.md` for the module APIs and multi-form blueprint, then [describe next task — e.g., "add Form 107 (Latitude at LAN) with a meridian cross-section SVG diagram and a shared top navigation bar linking Form 104 and Form 107"].
+- **Plotting Sheet label nudge (`js/diagrams.js`):** On the Form 104 `Sun LL` preset, the `→ Zn 85.2°` text slightly touches the dashed azimuth line near AP; offset slightly perpendicular to the bearing ray.
+- **Manual `a-Lon` editing (Form 104):** Allow manual `a-Lon` entry in Manual Practice mode to drill the `00′ W / 60′ E` rule directly.
+- **Persistence / Export:** Persist Form 104 `savedSights` Fix Log (and optional custom observer Lat/Lon on `starchart.html`) in `localStorage`, plus running-fix LOP advancement.
+- **Mobile layouts for Form 104 & Lunar Distance:** Bring responsive mobile drawer patterns to `index.html` and `lunar.html` if needed for tablet/phone use on deck.
