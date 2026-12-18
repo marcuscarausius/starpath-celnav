@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#102437" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Star Chart" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
   <title>Clearing the Lunar Distance — Interactive Stark Tables &amp; Formula Lab</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="lunar.css" />
@@ -35,6 +44,7 @@
           <button type="button" class="btn-ghost btn-sz" id="btn-font-reset" title="Reset text size">100%</button>
           <button type="button" class="btn-ghost btn-sz" id="btn-font-inc" title="Increase text size">A+</button>
         </div>
+        <button type="button" class="btn-ghost" data-pwa-install hidden title="Install as standalone app without browser URL bar">Install App</button>
         <button type="button" class="btn-ghost" id="btn-print" title="Print filled Stark Lunar Form">Print Form</button>
       </div>
     </div>
@@ -1064,5 +1074,6 @@
   <script defer src="js/lunarDiagrams.js"></script>
   <script defer src="js/lunarPresets.js"></script>
   <script defer src="js/lunarApp.js"></script>
+  <script defer src="js/pwa.js"></script>
 </body>
 </html>

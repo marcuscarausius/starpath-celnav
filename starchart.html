@@ -3,7 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" id="meta-theme-color" content="#fdfcf8" />
+  <meta name="theme-color" id="meta-theme-color" content="#0a1421" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Star Chart" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
   <title>Navigational Star Chart — Interactive USNO 57 Stars &amp; Live Ephemeris</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="starchart.css" />
@@ -37,6 +45,7 @@
           <button type="button" class="btn-ghost btn-sz" id="btn-font-reset" title="Reset text size">100%</button>
           <button type="button" class="btn-ghost btn-sz" id="btn-font-inc" title="Increase text size">A+</button>
         </div>
+        <button type="button" class="btn-ghost" data-pwa-install hidden title="Install as standalone app without browser URL bar">Install App</button>
         <button type="button" class="btn-ghost" id="btn-print" title="Print Star Chart">Print Chart</button>
       </div>
     </div>
@@ -339,6 +348,7 @@
               <a href="index.html">Form 104</a>
               <a href="lunar.html">Lunar</a>
               <button type="button" id="btn-force-desktop" class="mob-link-btn" title="Switch to full desktop scrollable page">Desktop UI</button>
+              <button type="button" class="mob-link-btn mob-install-btn" data-pwa-install hidden title="Install as standalone app without browser URL bar">Install App</button>
             </span>
           </div>
           <button type="button" id="btn-mobile-close" class="mob-drawer-close" aria-label="Close menu">✕</button>
@@ -441,5 +451,6 @@
   <script defer src="js/starChartData.js"></script>
   <script defer src="js/starChartEngine.js"></script>
   <script defer src="js/starChartApp.js"></script>
+  <script defer src="js/pwa.js"></script>
 </body>
 </html>

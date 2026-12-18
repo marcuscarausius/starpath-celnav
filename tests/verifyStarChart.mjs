@@ -265,6 +265,56 @@ console.log('\n=== 7. Dynamic Mobile Viewport Fill & Isotropic Zoom Geometry ===
     Math.abs(Math.min(400 / fTall1.svgW, 350 / fTall1.svgH) - Math.min(400 / fTall3.svgW, 350 / fTall3.svgH)) < 1e-9);
 }
 
+console.log('\n=== 8. Progressive Web App (Manifest, Icons & Service Worker Integrity) ===');
+{
+  const manifestRaw = fs.readFileSync(path.join(rootDir, 'manifest.webmanifest'), 'utf8');
+  const manifest = JSON.parse(manifestRaw);
+  check('manifest.webmanifest uses standalone display & relative GitHub Pages paths',
+    manifest.display === 'standalone' && manifest.start_url === './starchart.html' && manifest.scope === './',
+    `display=${manifest.display}, start_url=${manifest.start_url}, scope=${manifest.scope}`);
+
+  // Verify every icon exists and PNG dimensions match declared sizes
+  const pngTargets = [
+    ['icons/icon-192.png', 192, 192],
+    ['icons/icon-512.png', 512, 512],
+    ['icons/icon-maskable-512.png', 512, 512],
+    ['icons/apple-touch-icon.png', 180, 180]
+  ];
+  let iconsOk = fs.existsSync(path.join(rootDir, 'icons/icon.svg'));
+  for (const [rel, expW, expH] of pngTargets) {
+    const buf = fs.readFileSync(path.join(rootDir, rel));
+    const isPng = buf.length > 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+    const w = buf.readUInt32BE(16);
+    const h = buf.readUInt32BE(20);
+    if (!isPng || w !== expW || h !== expH) iconsOk = false;
+  }
+  const has192 = manifest.icons.some((ic) => ic.type === 'image/png' && ic.sizes === '192x192');
+  const has512 = manifest.icons.some((ic) => ic.type === 'image/png' && ic.sizes === '512x512' && ic.purpose === 'any');
+  const hasMask = manifest.icons.some((ic) => ic.type === 'image/png' && ic.sizes === '512x512' && ic.purpose === 'maskable');
+  check('All PWA PNG & SVG icons exist with valid PNG headers and exact dimensions (192/512/maskable/180)',
+    iconsOk && has192 && has512 && hasMask);
+
+  // Verify every precached asset in sw.js exists on disk (no 404s on SW install)
+  const swSrc = fs.readFileSync(path.join(rootDir, 'sw.js'), 'utf8');
+  const precacheMatch = swSrc.match(/PRECACHE_ASSETS\s*=\s*\[([\s\S]*?)\]/);
+  const precacheUrls = precacheMatch ? [...precacheMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
+  const missingPrecache = precacheUrls
+    .filter((u) => u !== './')
+    .filter((u) => !fs.existsSync(path.join(rootDir, u.replace(/^\.\//, ''))));
+  check('All sw.js PRECACHE_ASSETS exist on disk', precacheUrls.length >= 25 && missingPrecache.length === 0,
+    `${precacheUrls.length} entries${missingPrecache.length ? ', MISSING: ' + missingPrecache.join(', ') : ''}`);
+
+  // Verify all 3 HTML pages link manifest.webmanifest, apple-touch-icon, and js/pwa.js
+  const pagesOk = ['starchart.html', 'index.html', 'lunar.html'].every((f) => {
+    const src = fs.readFileSync(path.join(rootDir, f), 'utf8');
+    return src.includes('rel="manifest" href="manifest.webmanifest"')
+      && src.includes('apple-mobile-web-app-capable')
+      && src.includes('icons/apple-touch-icon.png')
+      && src.includes('src="js/pwa.js"');
+  });
+  check('All 3 pages (starchart, index, lunar) wire manifest, mobile web-app tags & js/pwa.js', pagesOk);
+}
+
 console.log(`\n========================================`);
 console.log(`RESULT: ${passed} passed, ${failed} failed`);
 console.log(`========================================\n`);

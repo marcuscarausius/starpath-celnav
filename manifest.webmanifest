@@ -1,0 +1,60 @@
+{
+  "id": "./starchart.html",
+  "name": "Starpath Celestial Navigation",
+  "short_name": "Star Chart",
+  "description": "Interactive USNO Navigational Star Chart, Form 104 Sight Reduction (Pub. 229), and Stark Lunar Distance offline lab.",
+  "start_url": "./starchart.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0a1421",
+  "theme_color": "#0a1421",
+  "categories": ["navigation", "education", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Navigational Star Chart",
+      "short_name": "Star Chart",
+      "url": "./starchart.html",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Form 104 Sight Reduction",
+      "short_name": "Form 104",
+      "url": "./index.html",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Stark Lunar Distance",
+      "short_name": "Lunar",
+      "url": "./lunar.html",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

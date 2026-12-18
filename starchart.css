@@ -1561,6 +1561,12 @@ body.is-mobile.is-theme-night .sc-mobile-drawer .sc-star-table tbody tr.is-selec
   font-size: 11px;
   cursor: pointer;
 }
+.mob-install-btn {
+  background: #d9b061;
+  color: #0b1828;
+  border-color: #f3d48c;
+}
+[data-pwa-install][hidden] { display: none !important; }
 .mob-drawer-close {
   width: 34px;
   height: 34px;
