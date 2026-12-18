@@ -1603,10 +1603,18 @@
     }
   ];
 
+  const OBSERVER_PRESETS = [
+    { id: 'st-thomas',     label: 'St. Thomas, USVI',  latDeg: 18.3, latHemi: 'N', lonDeg: 64.9,  lonHemi: 'W' },
+    { id: 'san-diego',     label: 'San Diego, CA',     latDeg: 32.7, latHemi: 'N', lonDeg: 117.2, lonHemi: 'W' },
+    { id: 'san-francisco', label: 'San Francisco, CA', latDeg: 37.8, latHemi: 'N', lonDeg: 122.4, lonHemi: 'W' },
+    { id: 'tahiti',        label: 'Tahiti',            latDeg: 17.5, latHemi: 'S', lonDeg: 149.6, lonHemi: 'W' }
+  ];
+
   CelNav.StarChartData = {
     COMPANION_STARS,
     NAV_LABEL_LAYOUT,
     CONSTELLATIONS,
-    REGION_PRESETS
+    REGION_PRESETS,
+    OBSERVER_PRESETS
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

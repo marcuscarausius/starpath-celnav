@@ -24,9 +24,7 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const $ = (id) => document.getElementById(id);
 
-  // Chart world & frame geometry (SVG viewBox = 0 0 1560 956)
-  const ML = 64;
-  const MT = 40;
+  // Chart world geometry (base SVG viewBox = 0 0 1560 956; expands dynamically on mobile zoom)
   const WORLD_W = 1440; // 360° SHA * 4.0 px/deg
   const WORLD_H = 828;  // 180° Dec * 4.6 px/deg
   const PX_PER_SHA = WORLD_W / 360;
@@ -63,6 +61,8 @@
     showPub249: true,
     showMeridian: true,
     showObserver: true,
+    obsPresetId: 'st-thomas',
+    obsLocLabel: 'St. Thomas, USVI',
     obsLatDeg: 18.3,
     obsLatHemi: 'N',
     obsLonDeg: 64.9,
@@ -91,6 +91,9 @@
   let lastGridBucket = -1;
   let animRafId = null;
   let rotDragRafId = null;
+  let geoRequestToken = 0;
+  let viewFrame = Engine.computeChartFrame(0, 0, 1.0, { dynamic: false });
+  let lastFrameKey = '';
 
   // Pointer tracking for smooth drag pan, circular sky spin & pinch zoom
   const activePointers = new Map();
@@ -196,11 +199,96 @@
     });
   }
 
-  // ── Camera & Projection Helpers ────────────────────────────────────────────
+  // ── Camera, Dynamic Viewport Frame & Projection Helpers ────────────────────
+  function getViewportDims() {
+    const vp = $('chart-viewport');
+    if (!vp) return { w: 0, h: 0 };
+    // clientWidth/clientHeight return untransformed local layout dimensions (SHA x Dec),
+    // even when #mobile-stage is rotated 90° CW in portrait mode.
+    return { w: vp.clientWidth || 0, h: vp.clientHeight || 0 };
+  }
+
+  function computeFrameForZoom(z) {
+    if (!state.isMobile) {
+      return Engine.computeChartFrame(0, 0, z, { dynamic: false });
+    }
+    const { w, h } = getViewportDims();
+    return Engine.computeChartFrame(w, h, z, { dynamic: true });
+  }
+
+  function applySvgFrameGeometry(frame) {
+    const key = `${frame.svgW.toFixed(2)}|${frame.svgH.toFixed(2)}|${frame.ml.toFixed(2)}|${frame.mt.toFixed(2)}|${frame.skyW.toFixed(2)}|${frame.skyH.toFixed(2)}|${frame.marginaliaOpacity.toFixed(3)}`;
+    if (key === lastFrameKey) return;
+    lastFrameKey = key;
+
+    const svg = $('star-chart-svg');
+    const { svgW, svgH, ml, mt, skyW, skyH, marginaliaOpacity } = frame;
+
+    svg.setAttribute('viewBox', `0 0 ${svgW.toFixed(2)} ${svgH.toFixed(2)}`);
+
+    for (const el of [$('sky-clip-rect'), $('sky-bg-rect'), $('sky-inner-frame')]) {
+      if (!el) continue;
+      el.setAttribute('x', ml.toFixed(2));
+      el.setAttribute('y', mt.toFixed(2));
+      el.setAttribute('width', skyW.toFixed(2));
+      el.setAttribute('height', skyH.toFixed(2));
+    }
+
+    const outer = $('plate-outer-frame');
+    if (outer) {
+      if (marginaliaOpacity <= 0.01) {
+        outer.style.display = 'none';
+      } else {
+        outer.style.display = '';
+        outer.setAttribute('opacity', marginaliaOpacity.toFixed(3));
+        outer.setAttribute('width', Math.max(0, svgW - 12).toFixed(2));
+        outer.setAttribute('height', Math.max(0, svgH - 10).toFixed(2));
+      }
+    }
+
+    const marg = $('plate-marginalia');
+    if (marg) {
+      if (marginaliaOpacity <= 0.01) {
+        marg.style.display = 'none';
+      } else {
+        marg.style.display = '';
+        marg.setAttribute('opacity', marginaliaOpacity.toFixed(3));
+        const decY = mt + skyH / 2;
+        const bottomY = mt + skyH + 57;
+        const shaX = ml + skyW / 2;
+        const lblDec = $('lbl-axis-dec');
+        if (lblDec) {
+          lblDec.setAttribute('y', decY.toFixed(1));
+          lblDec.setAttribute('transform', `rotate(-90 19 ${decY.toFixed(1)})`);
+        }
+        const lblSha = $('lbl-axis-sha');
+        if (lblSha) {
+          lblSha.setAttribute('x', shaX.toFixed(1));
+          lblSha.setAttribute('y', bottomY.toFixed(1));
+        }
+        const lblRa = $('lbl-ra-formula');
+        if (lblRa) {
+          lblRa.setAttribute('x', (ml + skyW * 0.185).toFixed(1));
+          lblRa.setAttribute('y', bottomY.toFixed(1));
+        }
+        const lblPub = $('lbl-pub249-note');
+        if (lblPub) {
+          lblPub.setAttribute('x', (ml + 4).toFixed(1));
+          lblPub.setAttribute('y', bottomY.toFixed(1));
+        }
+        const magLeg = $('grp-mag-legend');
+        if (magLeg) {
+          magLeg.setAttribute('transform', `translate(${(ml + skyW - 434).toFixed(1)}, ${(mt + skyH + 53).toFixed(1)})`);
+        }
+      }
+    }
+  }
+
   function clampCamera(cam) {
     cam.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cam.zoom));
-    const halfW = WORLD_W / (2 * cam.zoom);
-    const halfH = WORLD_H / (2 * cam.zoom);
+    const frame = computeFrameForZoom(cam.zoom);
+    const halfW = Math.min(WORLD_W / 2, frame.skyW / (2 * cam.zoom));
+    const halfH = Math.min(WORLD_H / 2, frame.skyH / (2 * cam.zoom));
     cam.cx = Math.max(halfW, Math.min(WORLD_W - halfW, cam.cx));
     cam.cy = Math.max(halfH, Math.min(WORLD_H - halfH, cam.cy));
     return cam;
@@ -209,7 +297,7 @@
   function clientToSvg(clientX, clientY) {
     const svg = $('star-chart-svg');
     const ctm = svg.getScreenCTM();
-    if (!ctm) return { x: ML + WORLD_W / 2, y: MT + WORLD_H / 2 };
+    if (!ctm) return { x: viewFrame.ml + viewFrame.skyW / 2, y: viewFrame.mt + viewFrame.skyH / 2 };
     const pt = svg.createSVGPoint();
     pt.x = clientX;
     pt.y = clientY;
@@ -220,24 +308,28 @@
   function screenToWorld(sx, sy) {
     const { zoom, cx, cy } = state.cam;
     return {
-      x: cx + (sx - ML - WORLD_W / 2) / zoom,
-      y: cy + (sy - MT - WORLD_H / 2) / zoom
+      x: cx + (sx - viewFrame.ml - viewFrame.skyW / 2) / zoom,
+      y: cy + (sy - viewFrame.mt - viewFrame.skyH / 2) / zoom
     };
   }
 
   function worldToScreen(wx, wy) {
     const { zoom, cx, cy } = state.cam;
     return {
-      x: ML + WORLD_W / 2 + (wx - cx) * zoom,
-      y: MT + WORLD_H / 2 + (wy - cy) * zoom
+      x: viewFrame.ml + viewFrame.skyW / 2 + (wx - cx) * zoom,
+      y: viewFrame.mt + viewFrame.skyH / 2 + (wy - cy) * zoom
     };
   }
 
   function applyCameraTransform() {
+    state.cam.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, state.cam.zoom));
+    viewFrame = computeFrameForZoom(state.cam.zoom);
+    applySvgFrameGeometry(viewFrame);
     clampCamera(state.cam);
+
     const { zoom, cx, cy } = state.cam;
-    const tx = ML + WORLD_W / 2 - cx * zoom;
-    const ty = MT + WORLD_H / 2 - cy * zoom;
+    const tx = viewFrame.ml + viewFrame.skyW / 2 - cx * zoom;
+    const ty = viewFrame.mt + viewFrame.skyH / 2 - cy * zoom;
 
     const world = $('sky-world');
     world.setAttribute('transform', `translate(${tx.toFixed(2)},${ty.toFixed(2)}) scale(${zoom.toFixed(4)})`);
@@ -351,13 +443,20 @@
 
   function zoomAroundPoint(factor, sx, sy) {
     if (animRafId) { cancelAnimationFrame(animRafId); animRafId = null; }
-    const clampedSx = Math.max(ML, Math.min(ML + WORLD_W, sx));
-    const clampedSy = Math.max(MT, Math.min(MT + WORLD_H, sy));
+    const oldFrame = viewFrame;
+    const clampedSx = Math.max(oldFrame.ml, Math.min(oldFrame.ml + oldFrame.skyW, sx));
+    const clampedSy = Math.max(oldFrame.mt, Math.min(oldFrame.mt + oldFrame.skyH, sy));
     const anchorW = screenToWorld(clampedSx, clampedSy);
+    // Offset from SVG viewBox center stays invariant as dynamic mobile frame expands
+    const vx = clampedSx - oldFrame.svgW / 2;
+    const vy = clampedSy - oldFrame.svgH / 2;
     const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, state.cam.zoom * factor));
+    const newFrame = computeFrameForZoom(newZoom);
+    const sxNew = newFrame.svgW / 2 + vx;
+    const syNew = newFrame.svgH / 2 + vy;
     state.cam.zoom = newZoom;
-    state.cam.cx = anchorW.x - (clampedSx - ML - WORLD_W / 2) / newZoom;
-    state.cam.cy = anchorW.y - (clampedSy - MT - WORLD_H / 2) / newZoom;
+    state.cam.cx = anchorW.x - (sxNew - newFrame.ml - newFrame.skyW / 2) / newZoom;
+    state.cam.cy = anchorW.y - (syNew - newFrame.mt - newFrame.skyH / 2) / newZoom;
     state.activeRegion = newZoom <= 1.01 ? 'full' : null;
     updateRegionHighlight();
     applyCameraTransform();
@@ -452,6 +551,7 @@
     g.innerHTML = '';
 
     const { zoom } = state.cam;
+    const { ml, mt, skyW, skyH, marginT } = viewFrame;
     const shaStepMajor = zoom < 1.8 ? 30 : zoom < 4.2 ? 10 : zoom < 8 ? 5 : 2;
     const shaStepMinor = zoom < 1.8 ? 10 : zoom < 4.2 ? 5 : 1;
     const decStepMajor = zoom < 1.8 ? 30 : zoom < 4.2 ? 10 : zoom < 8 ? 5 : 2;
@@ -459,48 +559,52 @@
 
     const leftSha = getLeftSha();
     const isStd = Math.abs(M.wrap180(state.centerSha - 180)) < 0.2;
-    const visUMin = Math.max(0, screenToWorld(ML, MT).x / PX_PER_SHA);
-    const visUMax = Math.min(360, screenToWorld(ML + WORLD_W, MT).x / PX_PER_SHA);
-    const visDecMax = Math.min(90, yToDec(screenToWorld(ML, MT).y));
-    const visDecMin = Math.max(-90, yToDec(screenToWorld(ML, MT + WORLD_H).y));
+    const visUMin = Math.max(0, screenToWorld(ml, mt).x / PX_PER_SHA);
+    const visUMax = Math.min(360, screenToWorld(ml + skyW, mt).x / PX_PER_SHA);
+    const visDecMax = Math.min(90, yToDec(screenToWorld(ml, mt).y));
+    const visDecMin = Math.max(-90, yToDec(screenToWorld(ml, mt + skyH).y));
+
+    const topLblY = mt - (10 - 2 * marginT);
+    const botLblY = mt + skyH + (22 - 5 * marginT);
+    const sidePad = 8 - 2 * marginT;
 
     // Top & bottom SHA ticks and labels (works seamlessly for any circular centerSha rotation!)
-    const rawStart = Math.ceil((leftSha + visUMin) / shaStepMinor) * shaStepMinor;
-    const rawEnd = leftSha + visUMax + 1e-6;
+    const rawStart = Math.ceil((leftSha + visUMin - 1e-5) / shaStepMinor) * shaStepMinor;
+    const rawEnd = leftSha + visUMax + 1e-5;
     for (let rawSha = rawStart; rawSha <= rawEnd; rawSha += shaStepMinor) {
       const u = rawSha - leftSha;
       const sx = worldToScreen(offsetToX(u), 0).x;
-      if (sx < ML - 1 || sx > ML + WORLD_W + 1) continue;
+      if (sx < ml - 1 || sx > ml + skyW + 1) continue;
       const sNorm = M.wrap360(Math.round(rawSha));
       const isMajor = sNorm % shaStepMajor === 0;
       const tickLen = isMajor ? 8 : 5;
       const tickCls = isMajor ? 'ruler-tick-major' : 'ruler-tick-minor';
 
       // Top inner tick & Bottom inner tick (just like USNO navstarchart.pdf!)
-      g.appendChild(svgEl('line', { x1: sx, y1: MT, x2: sx, y2: MT + tickLen, class: tickCls }));
-      g.appendChild(svgEl('line', { x1: sx, y1: MT + WORLD_H, x2: sx, y2: MT + WORLD_H - tickLen, class: tickCls }));
+      g.appendChild(svgEl('line', { x1: sx, y1: mt, x2: sx, y2: mt + tickLen, class: tickCls }));
+      g.appendChild(svgEl('line', { x1: sx, y1: mt + skyH, x2: sx, y2: mt + skyH - tickLen, class: tickCls }));
 
       if (isMajor) {
         const isPrimary30 = sNorm % 30 === 0;
         const lblCls = isPrimary30 ? 'ruler-label' : 'ruler-label-sub';
         const txt = (isStd && Math.abs(u - 360) < 0.1) ? '360°' : `${sNorm}°`;
-        g.appendChild(svgEl('text', { x: sx, y: MT - 10, 'text-anchor': 'middle', class: lblCls }, txt));
-        g.appendChild(svgEl('text', { x: sx, y: MT + WORLD_H + 22, 'text-anchor': 'middle', class: lblCls }, txt));
+        g.appendChild(svgEl('text', { x: sx, y: topLblY, 'text-anchor': 'middle', class: lblCls }, txt));
+        g.appendChild(svgEl('text', { x: sx, y: botLblY, 'text-anchor': 'middle', class: lblCls }, txt));
       }
     }
 
     // Left & right Declination ticks and labels
-    const dStart = Math.ceil(visDecMin / decStepMinor) * decStepMinor;
-    for (let dec = dStart; dec <= visDecMax + 1e-6; dec += decStepMinor) {
+    const dStart = Math.ceil((visDecMin - 1e-5) / decStepMinor) * decStepMinor;
+    for (let dec = dStart; dec <= visDecMax + 1e-5; dec += decStepMinor) {
       const dVal = Math.round(dec);
       const sy = worldToScreen(0, decToY(dVal)).y;
-      if (sy < MT - 1 || sy > MT + WORLD_H + 1) continue;
+      if (sy < mt - 1 || sy > mt + skyH + 1) continue;
       const isMajor = Math.abs(dVal) % decStepMajor === 0;
       const tickLen = isMajor ? 8 : 5;
       const tickCls = isMajor ? 'ruler-tick-major' : 'ruler-tick-minor';
 
-      g.appendChild(svgEl('line', { x1: ML, y1: sy, x2: ML + tickLen, y2: sy, class: tickCls }));
-      g.appendChild(svgEl('line', { x1: ML + WORLD_W, y1: sy, x2: ML + WORLD_W - tickLen, y2: sy, class: tickCls }));
+      g.appendChild(svgEl('line', { x1: ml, y1: sy, x2: ml + tickLen, y2: sy, class: tickCls }));
+      g.appendChild(svgEl('line', { x1: ml + skyW, y1: sy, x2: ml + skyW - tickLen, y2: sy, class: tickCls }));
 
       if (isMajor) {
         const isPrimary30 = Math.abs(dVal) % 30 === 0;
@@ -509,8 +613,8 @@
         const txt = zoom > 1.4 && dVal !== 0
           ? `${Math.abs(dVal)}°${dVal > 0 ? 'N' : 'S'}`
           : `${Math.abs(dVal)}°`;
-        g.appendChild(svgEl('text', { x: ML - 8, y: sy + 5, 'text-anchor': 'end', class: lblCls }, txt));
-        g.appendChild(svgEl('text', { x: ML + WORLD_W + 8, y: sy + 5, 'text-anchor': 'start', class: lblCls }, txt));
+        g.appendChild(svgEl('text', { x: ml - sidePad, y: sy + 5, 'text-anchor': 'end', class: lblCls }, txt));
+        g.appendChild(svgEl('text', { x: ml + skyW + sidePad, y: sy + 5, 'text-anchor': 'start', class: lblCls }, txt));
       }
     }
   }
@@ -1440,7 +1544,7 @@
     // Double-click to zoom in smoothly on clicked spot (Shift+dblclick to zoom out)
     svg.addEventListener('dblclick', (e) => {
       const pt = clientToSvg(e.clientX, e.clientY);
-      if (pt.x < ML || pt.x > ML + WORLD_W || pt.y < MT || pt.y > MT + WORLD_H) return;
+      if (pt.x < viewFrame.ml || pt.x > viewFrame.ml + viewFrame.skyW || pt.y < viewFrame.mt || pt.y > viewFrame.mt + viewFrame.skyH) return;
       const w = screenToWorld(pt.x, pt.y);
       const targetZoom = e.shiftKey
         ? Math.max(MIN_ZOOM, state.cam.zoom / 2)
@@ -1478,7 +1582,7 @@
       const curSvg = clientToSvg(e.clientX, e.clientY);
 
       // Update live cursor SHA / RA / Dec HUD whenever pointer is inside sky box
-      if (curSvg.x >= ML && curSvg.x <= ML + WORLD_W && curSvg.y >= MT && curSvg.y <= MT + WORLD_H) {
+      if (curSvg.x >= viewFrame.ml && curSvg.x <= viewFrame.ml + viewFrame.skyW && curSvg.y >= viewFrame.mt && curSvg.y <= viewFrame.mt + viewFrame.skyH) {
         const w = screenToWorld(curSvg.x, curSvg.y);
         const sha = xToSha(Math.max(0, Math.min(WORLD_W, w.x)));
         const dec = Math.max(-90, Math.min(90, yToDec(w.y)));
@@ -1500,7 +1604,7 @@
         if (dragMoved) {
           const rawCx = dragStartCam.cx - dxSvg / dragStartCam.zoom;
           const rawCy = dragStartCam.cy - dySvg / dragStartCam.zoom;
-          const halfW = WORLD_W / (2 * state.cam.zoom);
+          const halfW = Math.min(WORLD_W / 2, viewFrame.skyW / (2 * state.cam.zoom));
           const clampedCx = Math.max(halfW, Math.min(WORLD_W - halfW, rawCx));
           const excessX = rawCx - clampedCx;
 
@@ -1530,11 +1634,16 @@
         const [p1, p2] = Array.from(activePointers.values());
         const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
         const midSvg = clientToSvg((p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+        const vx = midSvg.x - viewFrame.svgW / 2;
+        const vy = midSvg.y - viewFrame.svgH / 2;
         const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinchStartZoom * (dist / pinchStartDist)));
+        const newFrame = computeFrameForZoom(newZoom);
+        const sxNew = newFrame.svgW / 2 + vx;
+        const syNew = newFrame.svgH / 2 + vy;
         state.cam.zoom = newZoom;
-        state.cam.cx = pinchAnchorWorld.x - (midSvg.x - ML - WORLD_W / 2) / newZoom;
-        state.cam.cy = pinchAnchorWorld.y - (midSvg.y - MT - WORLD_H / 2) / newZoom;
-        state.activeRegion = null;
+        state.cam.cx = pinchAnchorWorld.x - (sxNew - newFrame.ml - newFrame.skyW / 2) / newZoom;
+        state.cam.cy = pinchAnchorWorld.y - (syNew - newFrame.mt - newFrame.skyH / 2) / newZoom;
+        state.activeRegion = newZoom <= 1.01 ? 'full' : null;
         updateRegionHighlight();
         applyCameraTransform();
       }
@@ -1643,7 +1752,13 @@
 
     applyFontScale();
     updateMobileHud();
-    if (snapshot) applyCameraTransform();
+    lastFrameKey = '';
+    if (snapshot) {
+      applyCameraTransform();
+      requestAnimationFrame(() => {
+        if (snapshot) applyCameraTransform();
+      });
+    }
   }
 
   function switchMobileTab(tabName) {
@@ -1776,17 +1891,138 @@
       recomputeAndRender();
     });
 
-    // Observer inputs
+    // Observer location presets, Geolocation API & manual DR inputs
+    const setObserverStatus = (msg, isError = false) => {
+      const el = $('obs-status');
+      if (!el) return;
+      if (!msg) {
+        el.textContent = '';
+        el.classList.remove('is-error');
+        el.hidden = true;
+        return;
+      }
+      el.textContent = msg;
+      el.classList.toggle('is-error', !!isError);
+      el.hidden = false;
+    };
+
+    const syncObserverUI = () => {
+      $('in-obs-lat').value = String(state.obsLatDeg);
+      $('in-obs-lat-hemi').value = state.obsLatHemi;
+      $('in-obs-lon').value = String(state.obsLonDeg);
+      $('in-obs-lon-hemi').value = state.obsLonHemi;
+      $('obs-loc-name').textContent = state.obsLocLabel;
+      const sel = $('sel-obs-preset');
+      const customOpt = sel.querySelector('option[value="custom"]');
+      if (customOpt) customOpt.hidden = state.obsPresetId !== 'custom';
+      sel.value = state.obsPresetId;
+      $('btn-obs-geo-refresh').hidden = state.obsPresetId !== 'current';
+    };
+
+    const requestCurrentLocation = () => {
+      const prevPresetId = state.obsPresetId;
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        setObserverStatus('Geolocation unavailable', true);
+        syncObserverUI();
+        return;
+      }
+      const token = ++geoRequestToken;
+      setObserverStatus('Locating…', false);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (token !== geoRequestToken) return;
+          const rawLat = pos && pos.coords ? pos.coords.latitude : NaN;
+          const rawLon = pos && pos.coords ? pos.coords.longitude : NaN;
+          if (!Number.isFinite(rawLat) || !Number.isFinite(rawLon)) {
+            setObserverStatus('Invalid GPS coordinates', true);
+            state.obsPresetId = prevPresetId;
+            syncObserverUI();
+            return;
+          }
+          state.obsLatHemi = rawLat < 0 ? 'S' : 'N';
+          state.obsLonHemi = rawLon < 0 ? 'W' : 'E';
+          state.obsLatDeg = Math.min(89.5, Math.round(Math.abs(rawLat) * 100) / 100);
+          state.obsLonDeg = Math.min(180, Math.round(Math.abs(rawLon) * 100) / 100);
+          state.obsPresetId = 'current';
+          state.obsLocLabel = 'Current Location';
+          setObserverStatus('');
+          syncObserverUI();
+          if (state.showObserver) recomputeAndRender();
+        },
+        (err) => {
+          if (token !== geoRequestToken) return;
+          let msg = 'Unable to get location';
+          if (err && err.code === 1) msg = 'Location permission denied';
+          else if (err && err.code === 2) msg = 'Location unavailable';
+          else if (err && err.code === 3) msg = 'Location request timed out';
+          setObserverStatus(msg, true);
+          state.obsPresetId = prevPresetId;
+          syncObserverUI();
+        },
+        { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
+      );
+    };
+
+    const applyObserverPreset = (presetId) => {
+      if (presetId === 'current') {
+        requestCurrentLocation();
+        return;
+      }
+      geoRequestToken++;
+      const presets = Data.OBSERVER_PRESETS || [];
+      const found = presets.find((p) => p.id === presetId);
+      if (!found) return;
+      state.obsPresetId = found.id;
+      state.obsLocLabel = found.label;
+      state.obsLatDeg = found.latDeg;
+      state.obsLatHemi = found.latHemi;
+      state.obsLonDeg = found.lonDeg;
+      state.obsLonHemi = found.lonHemi;
+      setObserverStatus('');
+      syncObserverUI();
+      if (state.showObserver) recomputeAndRender();
+    };
+
+    $('sel-obs-preset').addEventListener('change', (e) => applyObserverPreset(e.target.value));
+    $('btn-obs-geo-refresh').addEventListener('click', requestCurrentLocation);
+
     const onObsChange = () => {
-      state.obsLatDeg = parseFloat($('in-obs-lat').value) || 0;
-      state.obsLatHemi = $('in-obs-lat-hemi').value;
-      state.obsLonDeg = parseFloat($('in-obs-lon').value) || 0;
-      state.obsLonHemi = $('in-obs-lon-hemi').value;
+      geoRequestToken++;
+      const rawLat = parseFloat($('in-obs-lat').value);
+      const rawLon = parseFloat($('in-obs-lon').value);
+      let latHemi = $('in-obs-lat-hemi').value;
+      let lonHemi = $('in-obs-lon-hemi').value;
+      let latVal = Number.isFinite(rawLat) ? rawLat : 0;
+      let lonVal = Number.isFinite(rawLon) ? rawLon : 0;
+      if (latVal < 0) { latVal = Math.abs(latVal); latHemi = 'S'; }
+      if (lonVal < 0) { lonVal = Math.abs(lonVal); lonHemi = 'W'; }
+      state.obsLatDeg = Math.min(89.5, latVal);
+      state.obsLatHemi = latHemi;
+      state.obsLonDeg = Math.min(180, lonVal);
+      state.obsLonHemi = lonHemi;
+
+      const presets = Data.OBSERVER_PRESETS || [];
+      const matched = presets.find((p) =>
+        p.latHemi === state.obsLatHemi
+        && p.lonHemi === state.obsLonHemi
+        && Math.abs(p.latDeg - state.obsLatDeg) < 0.005
+        && Math.abs(p.lonDeg - state.obsLonDeg) < 0.005
+      );
+      if (matched) {
+        state.obsPresetId = matched.id;
+        state.obsLocLabel = matched.label;
+      } else {
+        state.obsPresetId = 'custom';
+        state.obsLocLabel = 'Custom DR';
+      }
+      setObserverStatus('');
+      syncObserverUI();
       if (state.showObserver) recomputeAndRender();
     };
     ['in-obs-lat', 'in-obs-lat-hemi', 'in-obs-lon', 'in-obs-lon-hemi'].forEach((id) => {
       $(id).addEventListener('change', onObsChange);
     });
+    syncObserverUI();
 
     // Theme toggle (Auto system | USNO Paper | Night Sky)
     $('theme-auto').addEventListener('click', () => applyTheme('auto'));
@@ -1802,10 +2038,10 @@
 
     // Zoom toolbar buttons
     $('btn-zoom-in').addEventListener('click', () => {
-      zoomAroundPoint(1.45, ML + WORLD_W / 2, MT + WORLD_H / 2);
+      zoomAroundPoint(1.45, viewFrame.ml + viewFrame.skyW / 2, viewFrame.mt + viewFrame.skyH / 2);
     });
     $('btn-zoom-out').addEventListener('click', () => {
-      zoomAroundPoint(1 / 1.45, ML + WORLD_W / 2, MT + WORLD_H / 2);
+      zoomAroundPoint(1 / 1.45, viewFrame.ml + viewFrame.skyW / 2, viewFrame.mt + viewFrame.skyH / 2);
     });
     $('btn-zoom-reset').addEventListener('click', () => {
       state.activeRegion = 'full';
@@ -1867,8 +2103,8 @@
     });
     $('btn-mob-moon').addEventListener('click', centerOnMoon);
     $('btn-mob-horizon').addEventListener('click', centerOnHorizon);
-    $('btn-mob-zin').addEventListener('click', () => zoomAroundPoint(1.45, ML + WORLD_W / 2, MT + WORLD_H / 2));
-    $('btn-mob-zout').addEventListener('click', () => zoomAroundPoint(1 / 1.45, ML + WORLD_W / 2, MT + WORLD_H / 2));
+    $('btn-mob-zin').addEventListener('click', () => zoomAroundPoint(1.45, viewFrame.ml + viewFrame.skyW / 2, viewFrame.mt + viewFrame.skyH / 2));
+    $('btn-mob-zout').addEventListener('click', () => zoomAroundPoint(1 / 1.45, viewFrame.ml + viewFrame.skyW / 2, viewFrame.mt + viewFrame.skyH / 2));
     $('btn-mob-zreset').addEventListener('click', () => {
       state.activeRegion = 'full';
       updateRegionHighlight();
@@ -1921,6 +2157,15 @@
     bindControls();
     applyTheme('auto');
     syncLayoutMode();
+    if (typeof ResizeObserver !== 'undefined') {
+      const vp = $('chart-viewport');
+      if (vp) {
+        const ro = new ResizeObserver(() => {
+          if (state.isMobile && snapshot) applyCameraTransform();
+        });
+        ro.observe(vp);
+      }
+    }
     // Initialize with current UTC date/time
     loadEpochPreset('now');
   }

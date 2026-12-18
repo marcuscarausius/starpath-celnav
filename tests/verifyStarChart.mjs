@@ -201,6 +201,68 @@ console.log('\n=== 6. DOM ID Integrity & Static Hygiene Audit ===');
   const bareAriesHtml = /♈(?!&#xFE0E;|\uFE0E)/.test(html);
   const bareAriesJs = /♈(?!&#xFE0E;|\uFE0E)/.test(appJs);
   check('Aries symbol uses monochrome U+FE0E selector in starchart.html & starChartApp.js', !bareAriesHtml && !bareAriesJs);
+
+  // Observer Location Presets & dropdown integrity
+  const expectedObsIds = ['st-thomas', 'san-diego', 'san-francisco', 'tahiti'];
+  const obsPresets = Data.OBSERVER_PRESETS || [];
+  check('OBSERVER_PRESETS contains St. Thomas, San Diego, San Francisco, and Tahiti',
+    expectedObsIds.every((id) => obsPresets.some((p) => p.id === id)) && obsPresets.length === 4,
+    obsPresets.map((p) => p.label).join(', '));
+  const stThomas = obsPresets.find((p) => p.id === 'st-thomas');
+  const tahiti = obsPresets.find((p) => p.id === 'tahiti');
+  check('Default St. Thomas preset is 18.3°N 64.9°W and Tahiti is Southern Hemisphere',
+    stThomas && stThomas.latDeg === 18.3 && stThomas.latHemi === 'N' && stThomas.lonDeg === 64.9 && stThomas.lonHemi === 'W'
+    && tahiti && tahiti.latHemi === 'S' && tahiti.lonHemi === 'W');
+  check('starchart.html dropdown includes all 4 location presets plus Current Location',
+    [...expectedObsIds, 'current'].every((val) => html.includes(`value="${val}"`)));
+}
+
+console.log('\n=== 7. Dynamic Mobile Viewport Fill & Isotropic Zoom Geometry ===');
+{
+  // Desktop (non-dynamic): always stays canonical USNO 1440x828 / 1560x956 with full marginalia
+  const fDesk = Engine.computeChartFrame(1400, 860, 4.0, { dynamic: false });
+  check('Desktop (dynamic:false) preserves exact canonical USNO frame at 4× zoom',
+    fDesk.skyW === 1440 && fDesk.skyH === 828 && fDesk.svgW === 1560 && fDesk.svgH === 956 && fDesk.marginaliaOpacity === 1);
+
+  // Mobile landscape (e.g., 750x300, aspect 2.50 >> 1.632):
+  const vpW = 750;
+  const vpH = 300;
+  const f1 = Engine.computeChartFrame(vpW, vpH, 1.0, { dynamic: true });
+  check('Mobile landscape at 1.0× preserves exact original USNO chart fit & marginalia',
+    f1.skyW === 1440 && f1.skyH === 828 && f1.svgW === 1560 && f1.svgH === 956 && f1.marginaliaOpacity === 1);
+
+  const baseScale = Math.min(vpW / f1.svgW, vpH / f1.svgH);
+  const fMid = Engine.computeChartFrame(vpW, vpH, 1.25, { dynamic: true });
+  const scaleMid = Math.min(vpW / fMid.svgW, vpH / fMid.svgH);
+  check('Mobile landscape at 1.25× hides marginalia, tightens margins & keeps baseScale constant',
+    fMid.marginaliaOpacity === 0 && fMid.mb === 24 && fMid.mt === 26 && fMid.ml === 46 && fMid.mr === 46
+    && fMid.skyH === 906 && Math.abs(fMid.skyW - 1800) < 1e-6 && Math.abs(scaleMid - baseScale) < 1e-9,
+    `sky=${fMid.skyW.toFixed(0)}x${fMid.skyH.toFixed(0)}, svg=${fMid.svgW.toFixed(0)}x${fMid.svgH.toFixed(0)}`);
+
+  // At high zoom (3.5×), must fill 100% of screen width & height with ZERO distortion
+  let isoOk = true;
+  for (const z of [1.0, 1.08, 1.25, 1.5, 2.0, 3.5, 8.0, 12.0]) {
+    const f = Engine.computeChartFrame(vpW, vpH, z, { dynamic: true });
+    const s = Math.min(vpW / f.svgW, vpH / f.svgH);
+    // Isotropic check: screen scale is identical in X and Y, equals baseScale, and sky window never exceeds zoomed world
+    if (Math.abs(s - baseScale) > 1e-9 || f.skyW > 1440 * z + 1e-9 || f.skyH > 828 * z + 1e-9) {
+      isoOk = false;
+    }
+  }
+  check('Mobile landscape maintains exact isotropic scale & valid world bounds across 1×–12×', isoOk);
+
+  const f35 = Engine.computeChartFrame(vpW, vpH, 3.5, { dynamic: true });
+  near('Mobile landscape at 3.5× fills 100% of viewport aspect ratio (zero side margins)', f35.svgW / f35.svgH, vpW / vpH, 1e-9);
+  check('Mobile landscape at 3.5× devotes >94% of screen area to live sky chart',
+    (f35.skyW / f35.svgW) > 0.95 && (f35.skyH / f35.svgH) > 0.94,
+    `W=${(100 * f35.skyW / f35.svgW).toFixed(1)}%, H=${(100 * f35.skyH / f35.svgH).toFixed(1)}%`);
+
+  // Symmetric check: taller-than-USNO viewport (400x350, aspect 1.143 < 1.632)
+  const fTall1 = Engine.computeChartFrame(400, 350, 1.0, { dynamic: true });
+  const fTall3 = Engine.computeChartFrame(400, 350, 3.0, { dynamic: true });
+  near('Tall mobile viewport at 3.0× expands vertically to fill 100% of aspect ratio', fTall3.svgW / fTall3.svgH, 400 / 350, 1e-9);
+  check('Tall mobile viewport preserves baseScale between 1.0× and 3.0×',
+    Math.abs(Math.min(400 / fTall1.svgW, 350 / fTall1.svgH) - Math.min(400 / fTall3.svgW, 350 / fTall3.svgH)) < 1e-9);
 }
 
 console.log(`\n========================================`);

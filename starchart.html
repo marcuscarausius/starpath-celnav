@@ -120,16 +120,28 @@
     <!-- Observer Lat / Lon bar (default: St. Thomas, US Virgin Islands) -->
     <div id="observer-bar" class="sc-observer-bar">
       <div class="control-inner sc-obs-inner">
-        <span class="ctrl-title">Observer DR Position · St. Thomas, USVI (Horizon Curve, Zenith &amp; Live H<sub>c</sub> / Z<sub>n</sub>)</span>
+        <span class="ctrl-title">Observer DR Position · <span id="obs-loc-name">St. Thomas, USVI</span> (Horizon Curve, Zenith &amp; Live H<sub>c</sub> / Z<sub>n</sub>)</span>
         <div class="sc-obs-inputs">
+          <label class="sc-obs-preset-lbl">Location
+            <select id="sel-obs-preset" aria-label="Observer location preset">
+              <option value="st-thomas" selected>St. Thomas, USVI</option>
+              <option value="san-diego">San Diego, CA</option>
+              <option value="san-francisco">San Francisco, CA</option>
+              <option value="tahiti">Tahiti</option>
+              <option value="current">Current Location</option>
+              <option value="custom" hidden>Custom DR</option>
+            </select>
+          </label>
+          <button type="button" id="btn-obs-geo-refresh" class="sc-obs-geo-btn" hidden title="Re-query current GPS location" aria-label="Refresh current location">↻</button>
           <label>Lat
-            <input type="number" id="in-obs-lat" step="0.1" min="-89.5" max="89.5" value="18.3" />°
+            <input type="number" id="in-obs-lat" step="0.01" min="0" max="89.5" value="18.3" />°
             <select id="in-obs-lat-hemi" aria-label="Latitude hemisphere"><option value="N" selected>N</option><option value="S">S</option></select>
           </label>
           <label>Lon
-            <input type="number" id="in-obs-lon" step="0.1" min="0" max="180" value="64.9" />°
+            <input type="number" id="in-obs-lon" step="0.01" min="0" max="180" value="64.9" />°
             <select id="in-obs-lon-hemi" aria-label="Longitude hemisphere"><option value="W" selected>W</option><option value="E">E</option></select>
           </label>
+          <span id="obs-status" class="sc-obs-status" hidden aria-live="polite"></span>
           <span id="obs-readout" class="sc-obs-readout"></span>
         </div>
       </div>
@@ -218,9 +230,9 @@
       <div id="chart-viewport" class="sc-viewport">
         <svg id="star-chart-svg" class="sc-svg" viewBox="0 0 1560 956" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Interactive Navigational Star Chart showing all 57 navigational stars, Polaris, constellations, ecliptic, Sun, Moon phase, and four navigational planets">
           <defs>
-            <!-- Clip path for the inner sky area: x=64..1504 (W=1440), y=40..868 (H=828) -->
+            <!-- Clip path for the inner sky area: base x=64..1504 (W=1440), y=40..868 (H=828); expands dynamically on mobile zoom -->
             <clipPath id="sky-clip">
-              <rect x="64" y="40" width="1440" height="828" />
+              <rect id="sky-clip-rect" x="64" y="40" width="1440" height="828" />
             </clipPath>
 
             <!-- Authentic USNO 5-tier magnitude glyphs centered at (0,0) -->
@@ -265,10 +277,10 @@
           </defs>
 
           <!-- Outer plate border rectangle (matches USNO outer margin rule) -->
-          <rect x="6" y="4" width="1548" height="946" class="plate-outer-frame" />
+          <rect id="plate-outer-frame" x="6" y="4" width="1548" height="946" class="plate-outer-frame" />
 
           <!-- Sky background rectangle -->
-          <rect x="64" y="40" width="1440" height="828" class="sky-bg" />
+          <rect id="sky-bg-rect" x="64" y="40" width="1440" height="828" class="sky-bg" />
 
           <!-- Clipped Dynamic Sky World (panned & zoomed cleanly via camera transform) -->
           <g clip-path="url(#sky-clip)">
@@ -286,19 +298,19 @@
           </g>
 
           <!-- Crisp inner chart border rectangle (always stays sharp on top of clipped sky) -->
-          <rect x="64" y="40" width="1440" height="828" class="sky-inner-frame" />
+          <rect id="sky-inner-frame" x="64" y="40" width="1440" height="828" class="sky-inner-frame" />
 
           <!-- Dynamic viewport-synchronized SHA & Dec edge ticks & degree labels -->
           <g id="layer-rulers"></g>
 
-          <!-- Static USNO Plate Marginalia (Axes Titles, RA Formula, Scale of Magnitudes) -->
-          <g class="plate-marginalia">
-            <text x="19" y="454" transform="rotate(-90 19 454)" text-anchor="middle" class="axis-title">DECLINATION</text>
-            <text x="784" y="925" text-anchor="middle" class="axis-title">SIDEREAL HOUR ANGLE</text>
-            <text x="330" y="925" text-anchor="middle" class="ra-formula">RA<tspan dy="-4" font-size="10">h</tspan><tspan dy="4"> = (360° − SHA) / 15°</tspan></text>
+          <!-- Static USNO Plate Marginalia (Axes Titles, RA Formula, Scale of Magnitudes; hidden when zoomed in on mobile) -->
+          <g id="plate-marginalia" class="plate-marginalia">
+            <text id="lbl-axis-dec" x="19" y="454" transform="rotate(-90 19 454)" text-anchor="middle" class="axis-title">DECLINATION</text>
+            <text id="lbl-axis-sha" x="784" y="925" text-anchor="middle" class="axis-title">SIDEREAL HOUR ANGLE</text>
+            <text id="lbl-ra-formula" x="330" y="925" text-anchor="middle" class="ra-formula">RA<tspan dy="-4" font-size="10">h</tspan><tspan dy="4"> = (360° − SHA) / 15°</tspan></text>
 
             <!-- Bottom-right USNO Scale of magnitudes legend -->
-            <g transform="translate(1070, 921)" class="mag-legend">
+            <g id="grp-mag-legend" transform="translate(1070, 921)" class="mag-legend">
               <text x="0" y="4" class="mag-leg-title">Scale of magnitudes:</text>
               <g transform="translate(132, 0)"><use href="#sym-mag1" /><text x="11" y="4" class="mag-leg-lbl">1st.</text></g>
               <g transform="translate(184, 0)"><use href="#sym-mag2" /><text x="10" y="4" class="mag-leg-lbl">2nd.</text></g>
@@ -308,7 +320,7 @@
             </g>
 
             <!-- Compact Pub. 249 underline note in bottom-left margin -->
-            <text x="68" y="925" class="pub249-note"><tspan text-decoration="underline">Underlined</tspan> = Pub. 249 Vol. 1</text>
+            <text id="lbl-pub249-note" x="68" y="925" class="pub249-note"><tspan text-decoration="underline">Underlined</tspan> = Pub. 249 Vol. 1</text>
           </g>
         </svg>
 

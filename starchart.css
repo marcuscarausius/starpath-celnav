@@ -112,7 +112,7 @@
   color: var(--navy);
 }
 .sc-obs-inputs input[type="number"] {
-  width: 4.2rem;
+  width: 4.5rem;
   border: none;
   background: transparent;
   font-family: var(--font-mono);
@@ -127,6 +127,44 @@
   font-weight: 700;
   color: var(--navy);
   cursor: pointer;
+}
+.sc-obs-preset-lbl select {
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  padding-right: 0.15rem;
+}
+.sc-obs-geo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fffdf8;
+  border: 1px solid #b3a487;
+  border-radius: 5px;
+  padding: 0.16rem 0.44rem;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--navy);
+  cursor: pointer;
+  line-height: 1.2;
+}
+.sc-obs-geo-btn:hover { background: #e8dcc4; border-color: var(--navy); }
+.sc-obs-geo-btn[hidden],
+.sc-obs-status[hidden] { display: none !important; }
+.sc-obs-status {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.14rem 0.48rem;
+  border-radius: 4px;
+  background: var(--c-calc-bg);
+  color: var(--c-calc-ink);
+  border: 1px solid var(--c-calc-bar);
+}
+.sc-obs-status.is-error {
+  background: var(--coral-soft);
+  color: var(--coral);
+  border-color: var(--coral);
 }
 .sc-obs-readout {
   font-family: var(--font-mono);
@@ -1378,6 +1416,7 @@ body.is-mobile.is-theme-night .sc-mobile-drawer {
   background: #0d1b2c;
   color: #e4edf6;
   border-right-color: #c99d49;
+  color-scheme: dark;
 }
 body.is-mobile.is-theme-night .mob-drawer-tabs {
   background: #0a1421;
@@ -1438,9 +1477,28 @@ body.is-mobile.is-theme-night .sc-mobile-drawer .sc-insp-note {
 }
 body.is-mobile.is-theme-night .sc-mobile-drawer .sc-obs-inputs input,
 body.is-mobile.is-theme-night .sc-mobile-drawer .sc-obs-inputs select,
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-obs-geo-btn,
 body.is-mobile.is-theme-night .sc-mobile-drawer .seg-btn,
 body.is-mobile.is-theme-night .sc-mobile-drawer .sc-ss-coords {
   color: #e6eff8;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-obs-geo-btn {
+  background: #0b1726;
+  border-color: #345274;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer select option {
+  background-color: #0b1726;
+  color: #e6eff8;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-obs-status {
+  background: #132c47;
+  color: #9dd0ff;
+  border-color: #3d6d9e;
+}
+body.is-mobile.is-theme-night .sc-mobile-drawer .sc-obs-status.is-error {
+  background: #3d1c22;
+  color: #ff9c92;
+  border-color: #a94438;
 }
 body.is-mobile.is-theme-night .sc-mobile-drawer .seg-btn.active {
   background: #d9b061;

@@ -381,9 +381,102 @@
     };
   }
 
+  const CHART_FRAME_DEFAULTS = {
+    worldW: 1440,
+    worldH: 828,
+    baseMargin: { left: 64, right: 56, top: 40, bottom: 88 },
+    compactMargin: { left: 46, right: 46, top: 26, bottom: 24 },
+    marginTransitionSpan: 0.25,
+    marginaliaFadeSpan: 0.09
+  };
+
+  /**
+   * Compute dynamic SVG chart frame geometry for a given viewport container size (vpW x vpH)
+   * and uniform camera zoom factor.
+   *
+   * - At zoom = 1.0 (or when opts.dynamic is false), returns the exact canonical USNO plate
+   *   (1440 x 828 sky, 1560 x 956 SVG) with full marginalia.
+   * - When opts.dynamic is true (mobile full-screen viewport) and zoom > 1.0:
+   *   1. Fades out outer marginalia (axis titles, RA formula, magnitude scale) and tightens
+   *      frame margins smoothly to compact edge rulers.
+   *   2. Expands the inner sky viewport isotropically into any extra screen width or height
+   *      up to filling 100% of (vpW x vpH), while keeping screen pixels/SVG-unit constant
+   *      so horizontal and vertical zoom factors stay identically equal (zero distortion).
+   */
+  function computeChartFrame(vpW, vpH, zoom, opts = {}) {
+    const cfg = CHART_FRAME_DEFAULTS;
+    const bm = cfg.baseMargin;
+    const cm = cfg.compactMargin;
+    const worldW = cfg.worldW;
+    const worldH = cfg.worldH;
+    const baseSvgW = bm.left + worldW + bm.right;
+    const baseSvgH = bm.top + worldH + bm.bottom;
+
+    if (!opts.dynamic || !Number.isFinite(vpW) || !Number.isFinite(vpH) || vpW < 20 || vpH < 20) {
+      return {
+        ml: bm.left,
+        mr: bm.right,
+        mt: bm.top,
+        mb: bm.bottom,
+        skyW: worldW,
+        skyH: worldH,
+        svgW: baseSvgW,
+        svgH: baseSvgH,
+        maxSkyW: worldW,
+        maxSkyH: worldH,
+        fillZoom: 1.0,
+        marginT: 0,
+        marginaliaOpacity: 1
+      };
+    }
+
+    const z = Math.max(1.0, Number.isFinite(zoom) ? zoom : 1.0);
+    const marginT = Math.max(0, Math.min(1, (z - 1.0) / cfg.marginTransitionSpan));
+    const marginaliaOpacity = Math.max(0, Math.min(1, 1 - (z - 1.0) / cfg.marginaliaFadeSpan));
+
+    const ml = bm.left   + (cm.left   - bm.left)   * marginT;
+    const mr = bm.right  + (cm.right  - bm.right)  * marginT;
+    const mt = bm.top    + (cm.top    - bm.top)    * marginT;
+    const mb = bm.bottom + (cm.bottom - bm.bottom) * marginT;
+
+    const baseScale = Math.min(vpW / baseSvgW, vpH / baseSvgH);
+    const fullSvgW = vpW / baseScale;
+    const fullSvgH = vpH / baseScale;
+
+    const maxSkyW = Math.max(worldW, fullSvgW - ml - mr);
+    const maxSkyH = Math.max(worldH, fullSvgH - mt - mb);
+
+    const skyW = Math.min(maxSkyW, worldW * z);
+    const skyH = Math.min(maxSkyH, worldH * z);
+    const svgW = ml + skyW + mr;
+    const svgH = mt + skyH + mb;
+
+    const compactMaxSkyW = Math.max(worldW, fullSvgW - cm.left - cm.right);
+    const compactMaxSkyH = Math.max(worldH, fullSvgH - cm.top - cm.bottom);
+    const fillZoom = Math.max(compactMaxSkyW / worldW, compactMaxSkyH / worldH);
+
+    return {
+      ml,
+      mr,
+      mt,
+      mb,
+      skyW,
+      skyH,
+      svgW,
+      svgH,
+      maxSkyW,
+      maxSkyH,
+      fillZoom,
+      marginT,
+      marginaliaOpacity
+    };
+  }
+
   CelNav.StarChartEngine = {
     SYNODIC_MONTH_DAYS,
     PLANET_META,
+    CHART_FRAME_DEFAULTS,
+    computeChartFrame,
     computeLunarPhase,
     computePlanetMagnitude,
     computeSolarElongation,
