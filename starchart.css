@@ -1233,6 +1233,19 @@ body.is-mobile.is-theme-night .sc-mobile-rail {
   font-family: var(--font-mono);
   font-size: 12px;
 }
+.mob-rail-btn.mob-rail-time {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: -0.03em;
+}
+.mob-rail-btn.mob-rail-now {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  letter-spacing: 0;
+  border-color: #245370;
+  background: #e5eff8;
+  color: #102437;
+}
 
 body.is-mobile.is-theme-night .mob-rail-btn {
   background: #132840;
@@ -1240,6 +1253,11 @@ body.is-mobile.is-theme-night .mob-rail-btn {
   border-color: #345274;
 }
 body.is-mobile.is-theme-night .mob-rail-btn:active { background: #1e3b5c; }
+body.is-mobile.is-theme-night .mob-rail-btn.mob-rail-now {
+  background: #1a3959;
+  color: #fff6df;
+  border-color: #7cc4ff;
+}
 body.is-mobile.is-theme-night .mob-rail-btn.mob-hamburger {
   background: #d9b061;
   color: #0b1828;

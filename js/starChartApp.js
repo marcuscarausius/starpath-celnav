@@ -2103,12 +2103,20 @@
     });
     $('btn-mob-moon').addEventListener('click', centerOnMoon);
     $('btn-mob-horizon').addEventListener('click', centerOnHorizon);
-    $('btn-mob-zin').addEventListener('click', () => zoomAroundPoint(1.45, viewFrame.ml + viewFrame.skyW / 2, viewFrame.mt + viewFrame.skyH / 2));
-    $('btn-mob-zout').addEventListener('click', () => zoomAroundPoint(1 / 1.45, viewFrame.ml + viewFrame.skyW / 2, viewFrame.mt + viewFrame.skyH / 2));
-    $('btn-mob-zreset').addEventListener('click', () => {
-      state.activeRegion = 'full';
-      updateRegionHighlight();
-      animateCameraTo(state.centerSha, 0, 1.0);
+    $('btn-mob-time-fwd').addEventListener('click', () => {
+      stopAnimation();
+      stepUTCMinutes(10);
+    });
+    $('btn-mob-time-now').addEventListener('click', () => {
+      stopAnimation();
+      state.presetId = 'now';
+      updatePresetHighlight();
+      setUTCFromDateObj(new Date());
+      recomputeAndRender();
+    });
+    $('btn-mob-time-back').addEventListener('click', () => {
+      stopAnimation();
+      stepUTCMinutes(-10);
     });
     $('btn-mob-fs').addEventListener('click', toggleMobileFullscreen);
     $('btn-mob-sel-details').addEventListener('click', () => openMobileDrawer('bodies'));

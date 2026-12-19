@@ -9,7 +9,7 @@
  */
 'use strict';
 
-const CACHE_NAME = 'starpath-celnav-v1';
+const CACHE_NAME = 'starpath-celnav-v2';
 
 const PRECACHE_ASSETS = [
   './',
