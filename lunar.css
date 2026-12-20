@@ -128,12 +128,13 @@
 .st-row.is-thick-top { border-top: 1.8px solid var(--border-ink); }
 .st-row.is-result { background-color: var(--c-calc-bg); border-top: 1.8px solid var(--border-ink); }
 
-.branch-active {
-  box-shadow: inset 0 0 0 2px var(--teal);
-  background: rgba(24, 94, 77, 0.04);
+/* Highlight/dim only the mutually exclusive lower H~H branch rows (L1c),
+   keeping both bodies' Hs / Table 1 / Sa / Ma top rows at full contrast. */
+.branch-active > .st-row[data-flink="L1c"] {
+  box-shadow: inset 3px 0 0 var(--teal);
 }
-.branch-dim {
-  opacity: 0.52;
+.branch-dim > .st-row[data-flink="L1c"] {
+  opacity: 0.45;
 }
 .sign-pill {
   display: inline-flex;
