@@ -21,7 +21,7 @@ const rootDir = path.resolve(__dirname, '..');
 
 const ctx = {
   console, Math, Date, Number, String, Array, Object, Boolean, Error,
-  isFinite, isNaN, parseFloat, parseInt, Set, Map
+  URLSearchParams, isFinite, isNaN, parseFloat, parseInt, Set, Map
 };
 ctx.globalThis = ctx;
 ctx.window = ctx;
@@ -30,7 +30,9 @@ for (const rel of [
   'js/mathUtils.js',
   'js/stars.js',
   'js/ephemeris.js',
+  'js/corrections.js',
   'js/sightReduction.js',
+  'js/lunarEngine.js',
   'js/starChartData.js',
   'js/starChartEngine.js'
 ]) {
@@ -38,7 +40,7 @@ for (const rel of [
   vm.runInNewContext(src, ctx, { filename: rel });
 }
 
-const { MathUtil: M, STARS, Ephemeris: Eph, SightReduction: SR, StarChartData: Data, StarChartEngine: Engine } = ctx.CelNav;
+const { MathUtil: M, STARS, Ephemeris: Eph, Corrections: Cor, SightReduction: SR, LunarEngine: LE, StarChartData: Data, StarChartEngine: Engine } = ctx.CelNav;
 
 let passed = 0;
 let failed = 0;
@@ -313,6 +315,79 @@ console.log('\n=== 8. Progressive Web App (Manifest, Icons & Service Worker Inte
       && src.includes('src="js/pwa.js"');
   });
   check('All 3 pages (starchart, index, lunar) wire manifest, mobile web-app tags & js/pwa.js', pagesOk);
+}
+
+console.log('\n=== 9. Inverse Pretend Sextant Round-Trip Proofs & Spherical Arcs ===');
+{
+  // 1) Sun LL & UL round-trip inversion -> Form 104 forward physics recovers Ho === Hc to < 1e-6'!
+  for (const [label, bodyId, utc, lat, lon, heVal, heUnit, icMin, weSec, tempC, pressMb] of [
+    ['Sun LL (St. Thomas daylight)', 'sun-ll', { year: 2026, month: 6, day: 21, h: 15, m: 30, s: 18 }, 18.3, -64.9, 12, 'ft', 1.6, 45, 28, 1016],
+    ['Sun UL (San Diego low alt)',   'sun-ul', { year: 2026, month: 12, day: 20, h: 15, m: 25, s: 0 }, 32.7, -117.2, 4.5, 'm', -1.2, -30, 14, 1020],
+    ['Sirius (Tahiti S/W)',          'star:Sirius', { year: 2026, month: 2, day: 15, h: 6, m: 15, s: 42 }, -17.5, -149.6, 10, 'ft', 0.8, 15, 26, 1012]
+  ]) {
+    const s = Engine.synthesizeAltitudeSight({
+      bodyId, utc, latDeg: lat, lonEastDeg: lon, heVal, heUnit, icMin, watchErrSec: weSec, tempC, pressureMb: pressMb, locationLabel: label
+    });
+    const dip = Cor.computeDip(heVal, heUnit);
+    const haForward = s.hsDeg + (icMin - dip.dipArcmin) / 60;
+    const altFwd = Cor.computeAltitudeCorrections({
+      kind: s.kind, bodyId: s.bodyId, limb: s.limb, haDeg: haForward, utcMonth: utc.month,
+      hpMin: s.altCorr.components.hpMin || 0, sdMin: s.altCorr.components.exactSD || 0,
+      tempC, pressureMb: pressMb, useSeasonalSunSD: false
+    });
+    near(`${label} round-trip Ho === Hc`, (altFwd.hoDeg - s.hcDeg) * 60, 0, 1e-4, '′');
+
+    // Verify Watch Time + Watch Error + ZD recovers exact UTC!
+    const w = s.watch;
+    const [ly, lmo, ld] = w.localDate.split('-').map(Number);
+    const recoveredUtcMs = Date.UTC(ly, lmo - 1, ld, w.wtH, w.wtM, w.wtS) + w.zdHours * 3600000 + weSec * 1000;
+    const origUtcMs = Date.UTC(utc.year, utc.month - 1, utc.day, utc.h, utc.m, utc.s);
+    check(`${label} Watch Time + WE + ZD recovers exact UTC`, recoveredUtcMs === origUtcMs);
+  }
+
+  // 2) Vertical altitude circle arc: footpoint solves to Hc = 0° and top matches Sun exactly!
+  const snapDay = Engine.computeSkySnapshot(2026, 6, 21, 15, 30, 18, { latDeg: 18.3, lonEastDeg: -64.9 });
+  const vArc = Engine.computeVerticalArc(snapDay.observer.latDeg, snapDay.observer.lhaAries, snapDay.sun.znDeg, snapDay.sun.hcDeg, 0, 24);
+  const footSol = SR.solvePZX(snapDay.observer.latDeg, vArc.foot.dec, M.wrap360(snapDay.observer.lhaAries + vArc.foot.sha));
+  near('Vertical altitude arc footpoint sits exactly on horizon (Hc = 0°)', footSol.hcDeg, 0, 1e-6, '°');
+  near('Vertical altitude arc top matches Sun Dec', vArc.top.dec, snapDay.sun.dec, 1e-6, '°');
+  near('Vertical altitude arc top matches Sun SHA', M.wrap180(vArc.top.sha - snapDay.sun.sha), 0, 1e-6, '°');
+
+  // 3) Lunar Distance round-trip inversion -> Stark LunarEngine recovers exact true UTC & Watch Error!
+  const lunarSynth = Engine.synthesizeLunarDistanceSight({
+    otherBodyId: 'sun',
+    utc: { year: 2026, month: 1, day: 23, h: 22, m: 34, s: 18 },
+    latDeg: 34.2, lonEastDeg: -128.8,
+    heVal: 12, heUnit: 'ft', icMin: 1.4, instErrMin: 0,
+    watchErrSec: 84, // watch 1m 24s slow -> Stark recovers +84s!
+    moonAltLimb: 'LL', otherAltLimb: 'LL', moonDistLimb: 'auto',
+    tempC: 14, pressureMb: 1016, locationLabel: 'Pacific'
+  });
+  check('Auto bright-limb selector chooses Near Limb for Moon–Sun', lunarSynth.resolvedDistLimb === 'near');
+  const lunarFwd = LE.evaluateLunarSight({
+    utcYear: 2026, utcMonth: 1, utcDay: 23,
+    watchGmtH: lunarSynth.watch.watchH, watchGmtM: lunarSynth.watch.watchM, watchGmtS: lunarSynth.watch.watchS,
+    otherBodyId: 'sun', altSource: 'measured',
+    drLatDeg: 34.2, drLonDeg: -128.8,
+    heVal: 12, heUnit: 'ft', icMin: 1.4, instErrMin: 0,
+    moonAltLimb: 'LL', otherAltLimb: 'LL', moonDistLimb: lunarSynth.resolvedDistLimb,
+    hsMoonDeg: lunarSynth.hsMoonDeg, hsOtherDeg: lunarSynth.hsOtherDeg, dsDeg: lunarSynth.dsDeg,
+    tempC: 14, pressureMb: 1016, roundStark: false
+  });
+  // Residual ~0.0045' / ~0.5s comes solely from Almanac 0.1' HP rounding + 84s watch-time HP drift in evaluateLunarSight
+  near('Lunar Distance round-trip exact cleared D === true D (within 0.01′)', (lunarFwd.exactClear.dTrueDeg - lunarSynth.trueDistDeg) * 60, 0, 0.01, '′');
+  near('Lunar Distance round-trip recovers Watch Error (+84s within 1.0s)', lunarFwd.watchErrorSecExact, 84, 1.0, 's');
+
+  // 4) Great-circle arc matches exact spherical angular distance
+  const snapL = Engine.computeSkySnapshot(2026, 1, 23, 22, 34, 18, { latDeg: 34.2, lonEastDeg: -128.8 });
+  const gc = Engine.computeGreatCircleArc(snapL.moon.sha, snapL.moon.dec, snapL.sun.sha, snapL.sun.dec, 0, 32);
+  near('Great-circle arc angular distance matches true Moon–Sun distance', gc.distDeg, lunarSynth.trueDistDeg, 1e-6, '°');
+
+  // 5) Lunar candidate ranker returns valid candidates excluding Moon
+  const cands = Engine.rankLunarCandidates(snapL, 5);
+  check('rankLunarCandidates returns top visible companions excluding Moon',
+    cands.length > 0 && cands.every((c) => c.id !== 'moon' && c.distDeg >= 14 && c.distDeg <= 130),
+    cands.map((c) => `${c.name}(${c.distDeg.toFixed(0)}°)`).join(', '));
 }
 
 console.log(`\n========================================`);

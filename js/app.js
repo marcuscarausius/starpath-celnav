@@ -61,13 +61,100 @@
   let allPresets = [];
   let lastCtx = null;
 
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function tryLoadSightFromUrl() {
+    let q;
+    try {
+      q = new URLSearchParams(window.location.search);
+    } catch (_) {
+      return false;
+    }
+    if (q.get('source') !== 'starchart') return false;
+
+    const num = (k, def) => {
+      const v = parseFloat(q.get(k));
+      return Number.isFinite(v) ? v : def;
+    };
+    const latSigned = num('lat', 18.3);
+    const lonSigned = num('lon', -64.9);
+    const hsDegVal = Math.max(0, Math.min(89.9, num('hs', 30)));
+    const icSigned = num('ic', 0);
+    const latDM = M.degToDM(Math.abs(latSigned), 1);
+    const lonDM = M.degToDM(Math.abs(lonSigned), 1);
+    const hsDM = M.degToDM(hsDegVal, 1);
+
+    const bodyId = q.get('body') || 'sun-ll';
+    const wtH = Math.max(0, Math.min(23, Math.floor(num('wtH', 12))));
+    const wtM = Math.max(0, Math.min(59, Math.floor(num('wtM', 0))));
+    const wtS = Math.max(0, Math.min(59.9, num('wtS', 0)));
+    const weSign = num('weSign', 1) < 0 ? -1 : 1;
+    const weM = Math.max(0, Math.min(59, Math.floor(num('weM', 0))));
+    const weS = Math.max(0, Math.min(59.9, num('weS', 0)));
+    const zdHours = Math.max(-12, Math.min(12, Math.round(num('zd', 0))));
+    const heVal = Math.max(0, num('he', 10));
+    const heUnit = q.get('heU') === 'm' ? 'm' : 'ft';
+    const tempC = num('t', 10);
+    const pressureMb = num('p', 1010);
+    const locLabel = (q.get('loc') || '').trim();
+
+    state.presetId = null;
+    state.savedSights = [];
+    state.date = q.get('date') || state.date;
+    state.wtH = wtH;
+    state.wtM = wtM;
+    state.wtS = wtS;
+    state.weSign = weSign;
+    state.weM = weM;
+    state.weS = weS;
+    state.zdHours = zdHours;
+    state.bodyId = bodyId;
+    state.lopLabel = `${M.pad2(wtH)}${M.pad2(wtM)} ${bodyId.replace(/^star:/, '').toUpperCase()}`;
+    state.log = '0.0';
+    state.drLatDeg = latDM.deg;
+    state.drLatMin = latDM.min;
+    state.drLatHemi = latSigned < 0 ? 'S' : 'N';
+    state.drLonDeg = lonDM.deg;
+    state.drLonMin = lonDM.min;
+    state.drLonHemi = lonSigned < 0 ? 'W' : 'E';
+    state.heVal = heVal;
+    state.heUnit = heUnit;
+    state.hsDeg = hsDM.deg;
+    state.hsMin = hsDM.min;
+    state.icSign = icSigned < 0 ? -1 : 1;
+    state.icMin = Math.abs(icSigned);
+    state.tempC = tempC;
+    state.pressureMb = pressureMb;
+
+    syncInputsFromState();
+    document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+
+    const weTag = `${weSign < 0 ? '−' : '+'}${weM}m ${M.pad2(Math.round(weS))}s`;
+    const icTag = `${icSigned < 0 ? '−' : '+'}${Math.abs(icSigned).toFixed(1)}′`;
+    const locTag = locLabel ? ` (${escHtml(locLabel)})` : '';
+    $('story-text').innerHTML =
+      `<strong>Pretend Sextant Sight from Star Chart${locTag}:</strong> Pre-filled with exact inverted sextant altitude <strong>Hs = ${hsDM.deg}° ${hsDM.min.toFixed(1)}′</strong> `
+      + `(HE ${heVal} ${heUnit}, IC ${icTag}, Watch Err ${weTag}, T ${tempC}°C / P ${pressureMb} hPa). `
+      + `Because Hs was inverted from your true Star Chart position, Form 104 recovers <strong>a ≈ 0.0′</strong> — edit Hs to compare a real sextant sight!`;
+
+    const ctx = computeSight(state);
+    seedManualFromCtx(ctx);
+    autoFrameSphere(ctx);
+    updateAll();
+    return true;
+  }
+
   // ── Initialize DOM ─────────────────────────────────────────────────────────
   function init() {
     populateBodySelect();
     allPresets = Presets.getPresets();
     renderPresetButtons();
     bindEvents();
-    loadPreset(allPresets[0], false);
+    if (!tryLoadSightFromUrl()) {
+      loadPreset(allPresets[0], false);
+    }
     window.addEventListener('resize', () => drawFlowArrows());
   }
 

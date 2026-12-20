@@ -186,9 +186,9 @@
           <button type="button" id="btn-rot-inc" class="sc-tbtn" title="Increase center SHA by 30° (rotates sky leftward)">+30° ▶</button>
         </div>
         <div class="sc-rot-actions">
-          <button type="button" id="btn-center-moon" class="sc-region-btn rot-moon" title="Circularly rotate chart horizontally so the Moon is centered with surrounding candidate lunar-sight stars">☾ Center Moon</button>
+          <button type="button" id="btn-center-sun" class="sc-region-btn body-jump" title="Center on Sun, show height above horizon &amp; predicted sextant Hs/Ha, and open in Form 104">☉ Sun Sight</button>
+          <button type="button" id="btn-center-moon" class="sc-region-btn rot-moon" title="Focus Moon &amp; click a 2nd body to measure Lunar Distance Ds/Da and open in Stark Lunar Lab">☾ Lunar Sight</button>
           <button type="button" id="btn-center-zenith" class="sc-region-btn rot-zenith" title="Circularly rotate chart horizontally so your Observer Horizon arch is centered unbroken">⊕ Center Horizon</button>
-          <button type="button" id="btn-center-sun" class="sc-region-btn body-jump" title="Circularly rotate chart horizontally so the Sun is centered">☉ Center Sun</button>
           <button type="button" id="btn-center-usno" class="sc-region-btn" title="Restore standard USNO 0°–360° layout (Center SHA 180°)">USNO 180°</button>
         </div>
         <span id="center-sha-span" class="sc-rot-span" title="Visible horizontal SHA span of the full 360° plate">Span: 0° → 360°</span>
@@ -203,8 +203,8 @@
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2.2H3V6zm0 4.9h18v2.2H3v-2.2zm0 4.9h18V18H3v-2.2z"/></svg>
         </button>
         <div class="mob-rail-sep"></div>
-        <button type="button" id="btn-mob-moon" class="mob-rail-btn" title="Center Moon horizontally" aria-label="Center Moon">☾</button>
-        <button type="button" id="btn-mob-horizon" class="mob-rail-btn" title="Center Observer Horizon" aria-label="Center Horizon">⊕</button>
+        <button type="button" id="btn-mob-moon" class="mob-rail-btn" title="Pretend Lunar Distance Sight (Moon + 2nd body)" aria-label="Lunar Distance Sight">☾</button>
+        <button type="button" id="btn-mob-sun" class="mob-rail-btn" title="Pretend Sun Sextant Sight (Altitude &amp; Form 104)" aria-label="Sun Sextant Sight">☉</button>
         <div class="mob-rail-sep"></div>
         <button type="button" id="btn-mob-time-fwd" class="mob-rail-btn mob-rail-time" title="Forward 10 minutes (UTC)" aria-label="Forward 10 minutes">+10m</button>
         <button type="button" id="btn-mob-time-now" class="mob-rail-btn mob-rail-time mob-rail-now" title="Set to current live UTC time" aria-label="Current UTC time">Now</button>
@@ -222,6 +222,56 @@
         <button type="button" id="btn-mob-sel-details" class="mob-sel-btn">Details</button>
         <button type="button" id="btn-mob-sel-close" class="mob-sel-x" aria-label="Dismiss selection bar">✕</button>
       </div>
+
+      <!-- Unified Pretend Sextant Measurement Panel (Desktop card above plate; Mobile compact floating dock at bottom) -->
+      <section id="sextant-panel" class="sc-sextant-panel no-print" hidden aria-live="polite" aria-label="Pretend Sextant Measurement">
+        <div class="sc-sext-top">
+          <div class="sc-sext-head-left">
+            <span id="sext-mode-badge" class="sc-sext-badge">☉ Sun Sight</span>
+            <span id="sext-summary-line" class="sc-sext-summary"></span>
+          </div>
+          <div class="sc-sext-actions">
+            <button type="button" id="btn-sext-settings" class="sc-sext-btn sc-sext-btn-icon" aria-expanded="false" aria-controls="sextant-settings" title="Edit Height of Eye, Index Error, Watch Error, Limb &amp; Atmosphere">⚙</button>
+            <a id="btn-sext-open-lab" class="sc-sext-btn sc-sext-btn-cta" href="index.html" hidden>Open in Form 104 →</a>
+            <button type="button" id="btn-sext-close" class="sc-sext-btn sc-sext-btn-x" title="Exit Pretend Sextant mode" aria-label="Close sextant panel">✕</button>
+          </div>
+        </div>
+
+        <div id="sext-metrics" class="sc-sext-metrics"></div>
+        <div id="sext-subbar" class="sc-sext-subbar"></div>
+
+        <!-- Collapsible Sextant & Watch Settings (persisted in localStorage) -->
+        <div id="sextant-settings" class="sc-sext-settings" hidden>
+          <label title="Height of Eye above sea level (Dip = 0.97'√ft or 1.76'√m)">HE
+            <input type="number" id="in-sext-he" step="0.5" min="0" max="300" value="10" />
+            <select id="in-sext-he-unit" aria-label="Height of eye unit"><option value="ft" selected>ft</option><option value="m">m</option></select>
+          </label>
+          <label title="Sextant Index Correction (+ off the arc / added to Hs, − on the arc / subtracted)">IC
+            <select id="in-sext-ic-sign" aria-label="Index correction sign"><option value="1" selected>+ off</option><option value="-1">− on</option></select>
+            <input type="number" id="in-sext-ic" step="0.1" min="0" max="30" value="0.0" />′
+          </label>
+          <label title="Watch Error (+S watch slow / add to WT, −F watch fast / subtract from WT)">WE
+            <select id="in-sext-we-sign" aria-label="Watch error sign"><option value="1" selected>+S</option><option value="-1">−F</option></select>
+            <input type="number" id="in-sext-we-m" step="1" min="0" max="59" value="0" />m
+            <input type="number" id="in-sext-we-s" step="1" min="0" max="59" value="0" />s
+          </label>
+          <label id="wrap-sext-sun-limb" title="Sun sighted limb">Limb
+            <select id="in-sext-sun-limb" aria-label="Sun limb"><option value="LL" selected>Lower (LL)</option><option value="UL">Upper (UL)</option></select>
+          </label>
+          <label id="wrap-sext-lunar-limb" hidden title="Moon illuminated limb for Lunar Distance (Auto uses bright-limb orientation)">Moon Dist
+            <select id="in-sext-dist-limb" aria-label="Lunar distance limb"><option value="auto" selected>Auto (Lit)</option><option value="near">Near Limb</option><option value="far">Far Limb</option></select>
+          </label>
+          <label id="wrap-sext-moon-alt-limb" hidden title="Moon altitude sighted limb">Moon Alt
+            <select id="in-sext-moon-alt-limb" aria-label="Moon altitude limb"><option value="LL" selected>LL</option><option value="UL">UL</option></select>
+          </label>
+          <label title="Air temperature (°C) for Table A4 atmospheric refraction">T
+            <input type="number" id="in-sext-temp" step="1" min="-40" max="50" value="10" />°C
+          </label>
+          <label title="Atmospheric pressure (hPa / mb) for Table A4 refraction">P
+            <input type="number" id="in-sext-press" step="1" min="920" max="1060" value="1010" />hPa
+          </label>
+        </div>
+      </section>
 
       <!-- ═══ AUTHENTIC USNO NAVIGATIONAL STAR CHART PLATE ═══ -->
       <section id="chart-plate" class="sc-plate theme-paper" aria-label="Interactive USNO Navigational Star Chart">
@@ -302,6 +352,7 @@
               <g id="layer-companions"></g>
               <g id="layer-stars"></g>
               <g id="layer-solarsys"></g>
+              <g id="layer-sextant"></g>
               <g id="layer-selection"></g>
             </g>
           </g>
@@ -447,7 +498,9 @@
   <script defer src="js/mathUtils.js"></script>
   <script defer src="js/stars.js"></script>
   <script defer src="js/ephemeris.js"></script>
+  <script defer src="js/corrections.js"></script>
   <script defer src="js/sightReduction.js"></script>
+  <script defer src="js/lunarEngine.js"></script>
   <script defer src="js/starChartData.js"></script>
   <script defer src="js/starChartEngine.js"></script>
   <script defer src="js/starChartApp.js"></script>

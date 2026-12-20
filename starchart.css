@@ -256,6 +256,18 @@
   font-weight: 700;
 }
 .sc-region-btn.rot-moon:hover { background: #d0e3f4; }
+.sc-region-btn.rot-moon.is-active {
+  background: #1b5c8a;
+  border-color: #103250;
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(27, 92, 138, 0.25);
+}
+.sc-region-btn.body-jump.is-active {
+  background: #c77b0a;
+  border-color: #824d02;
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(199, 123, 10, 0.28);
+}
 .sc-region-btn.rot-zenith {
   background: #f6e7f0;
   border-color: #8a2c5a;
@@ -744,6 +756,324 @@
 .sel-cross {
   stroke: var(--sel-ring);
   stroke-width: 1.25;
+}
+
+/* ── PRETEND SEXTANT SVG OVERLAYS (Vertical Altitude Drop & Lunar Great-Circle Arc) ── */
+.sext-alt-halo {
+  fill: none;
+  stroke: var(--ink-halo);
+  stroke-width: 5.5;
+  opacity: 0.72;
+  vector-effect: non-scaling-stroke;
+}
+.sext-alt-arc {
+  fill: none;
+  stroke: #c97b06;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.theme-night .sext-alt-arc { stroke: #ffd257; }
+.sext-alt-arc.is-below {
+  stroke: #c0392b;
+  stroke-dasharray: 6 4;
+  stroke-width: 2.1;
+}
+.theme-night .sext-alt-arc.is-below { stroke: #ff7b6b; }
+
+.sext-foot-dot { fill: #c97b06; stroke: var(--ink-halo); stroke-width: 1.6; }
+.theme-night .sext-foot-dot { fill: #ffd257; }
+.sext-foot-dot.is-below { fill: #c0392b; }
+.theme-night .sext-foot-dot.is-below { fill: #ff7b6b; }
+.sext-alt-tick { stroke: #c97b06; stroke-width: 1.5; }
+.theme-night .sext-alt-tick { stroke: #ffd257; }
+.sext-alt-tick-lbl {
+  fill: #9c5900;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--ink-halo);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.theme-night .sext-alt-tick-lbl { fill: #ffe08a; }
+
+.sext-lunar-halo {
+  fill: none;
+  stroke: var(--ink-halo);
+  stroke-width: 5.2;
+  opacity: 0.72;
+  vector-effect: non-scaling-stroke;
+}
+.sext-lunar-arc {
+  fill: none;
+  stroke: #13679a;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.theme-night .sext-lunar-arc { stroke: #68d1ff; }
+.sext-lunar-arc.is-warn {
+  stroke-dasharray: 6 4;
+}
+
+.sext-target-ring {
+  fill: none;
+  stroke: #13679a;
+  stroke-width: 2.1;
+}
+.theme-night .sext-target-ring { stroke: #68d1ff; }
+.sext-target-ring.is-sun { stroke: #c97b06; }
+.theme-night .sext-target-ring.is-sun { stroke: #ffd257; }
+.sext-pick-pulse {
+  fill: none;
+  stroke: #13679a;
+  stroke-width: 1.8;
+  stroke-dasharray: 5 3;
+}
+.theme-night .sext-pick-pulse { stroke: #68d1ff; }
+
+.sext-callout-bg {
+  fill: rgba(16, 36, 55, 0.92);
+  stroke: #e0b869;
+  stroke-width: 1.2;
+}
+.theme-night .sext-callout-bg {
+  fill: rgba(8, 20, 34, 0.92);
+  stroke: #ffd257;
+}
+.sext-callout-bg.is-lunar { stroke: #68d1ff; }
+.sext-callout-bg.is-below { stroke: #ff7b6b; }
+.sext-callout-txt {
+  fill: #fffaf0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ── PRETEND SEXTANT MEASUREMENT PANEL (Desktop Banner + Mobile Floating Dock) ── */
+.sc-sextant-panel {
+  background: #fcf7eb;
+  border: 1.8px solid #c99d49;
+  border-radius: 8px;
+  padding: 0.52rem 0.78rem;
+  margin-bottom: 0.65rem;
+  box-shadow: 0 4px 14px rgba(16, 36, 55, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+.sc-sextant-panel.is-mode-lunar {
+  background: #f0f6fc;
+  border-color: #2c6c99;
+}
+.sc-sextant-panel[hidden],
+.sc-sext-settings[hidden],
+.sc-sext-btn[hidden],
+.sc-sext-settings label[hidden] {
+  display: none !important;
+}
+
+.sc-sext-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.sc-sext-head-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.sc-sext-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.52rem;
+  border-radius: 99px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: #c77b0a;
+  color: #fff;
+  white-space: nowrap;
+}
+.sc-sextant-panel.is-mode-lunar .sc-sext-badge {
+  background: #1b5c8a;
+}
+.sc-sext-summary {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.sc-sext-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+.sc-sext-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 5px;
+  border: 1px solid #b3a487;
+  background: #fffdf8;
+  color: var(--navy);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sc-sext-btn:hover { background: #ebe1cc; }
+.sc-sext-btn-icon.is-open {
+  background: var(--navy);
+  color: #fffaf0;
+  border-color: var(--navy);
+}
+.sc-sext-btn-cta {
+  background: var(--navy);
+  color: #fffaf0;
+  border-color: #c99d49;
+}
+.sc-sext-btn-cta:hover { background: #1e3f5c; }
+.sc-sext-btn-x {
+  padding: 0.22rem 0.48rem;
+  color: var(--ink-muted);
+}
+
+.sc-sext-metrics {
+  display: flex;
+  align-items: stretch;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.sc-sext-metrics:empty { display: none; }
+.sc-sext-kv {
+  display: inline-flex;
+  flex-direction: column;
+  padding: 0.24rem 0.56rem;
+  border-radius: 5px;
+  background: #fffdf8;
+  border: 1px solid #d4c6ab;
+  min-width: 6.4rem;
+}
+.sc-sext-kv.is-primary {
+  background: #fff4d6;
+  border-color: #c99d49;
+  border-left: 3.5px solid #c77b0a;
+}
+.sc-sextant-panel.is-mode-lunar .sc-sext-kv.is-primary {
+  background: #dfeffc;
+  border-color: #2c6c99;
+  border-left-color: #1b5c8a;
+}
+.sc-sext-kv.is-warn {
+  background: var(--coral-soft);
+  border-color: var(--coral);
+}
+.sc-sext-k {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+.sc-sext-v {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--navy);
+}
+.sc-sext-kv.is-primary .sc-sext-v { font-size: 0.98rem; }
+
+.sc-sext-subbar {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+.sc-sext-subbar:empty { display: none; }
+.sc-sext-breakdown {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--slate);
+  font-weight: 600;
+}
+.sc-sext-warn-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  background: var(--coral-soft);
+  color: var(--coral);
+  border: 1px solid var(--coral);
+  font-weight: 700;
+  font-size: 0.74rem;
+}
+.sc-sext-cand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.16rem 0.5rem;
+  border-radius: 99px;
+  border: 1px solid #2c6c99;
+  background: #fffdf8;
+  color: #103250;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sc-sext-cand-btn:hover { background: #d0e3f4; }
+.sc-sext-cand-btn.is-picked { background: #1b5c8a; color: #fff; }
+.sc-sext-cand-btn small { opacity: 0.78; font-family: var(--font-mono); font-size: 0.68rem; }
+
+.sc-sext-settings {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  flex-wrap: wrap;
+  padding-top: 0.38rem;
+  border-top: 1px dashed #cbbba0;
+  font-size: 0.76rem;
+}
+.sc-sext-settings label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  background: #fffdf8;
+  border: 1px solid #bfb095;
+  border-radius: 5px;
+  padding: 0.14rem 0.38rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+.sc-sext-settings input[type="number"] {
+  width: 3.1rem;
+  border: none;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: right;
+  color: var(--navy);
+}
+.sc-sext-settings select {
+  border: none;
+  background: transparent;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--navy);
+  cursor: pointer;
 }
 
 /* Floating Hover Tooltip */
@@ -1258,6 +1588,26 @@ body.is-mobile.is-theme-night .mob-rail-btn.mob-rail-now {
   color: #fff6df;
   border-color: #7cc4ff;
 }
+.mob-rail-btn.is-sext-active-sun {
+  background: #c77b0a;
+  color: #fffaf0;
+  border-color: #ffd257;
+}
+.mob-rail-btn.is-sext-active-lunar {
+  background: #1b5c8a;
+  color: #fffaf0;
+  border-color: #68d1ff;
+}
+body.is-mobile.is-theme-night .mob-rail-btn.is-sext-active-sun {
+  background: #d98e14;
+  color: #0b1828;
+  border-color: #ffe394;
+}
+body.is-mobile.is-theme-night .mob-rail-btn.is-sext-active-lunar {
+  background: #2573a8;
+  color: #ffffff;
+  border-color: #82dcff;
+}
 body.is-mobile.is-theme-night .mob-rail-btn.mob-hamburger {
   background: #d9b061;
   color: #0b1828;
@@ -1396,6 +1746,110 @@ body.is-mobile.is-theme-night .sc-mobile-hud {
   font-weight: 700;
   padding: 2px 5px;
   cursor: pointer;
+}
+
+/* ── Mobile Floating Pretend Sextant Dock (inside #mobile-stage, inherits landscape/portrait rotation) ── */
+body.is-mobile .sc-sextant-panel {
+  position: absolute;
+  left: 52px;
+  right: 60px;
+  bottom: 6px;
+  z-index: 34;
+  margin-bottom: 0;
+  padding: 6px 8px;
+  gap: 4px;
+  border-radius: 8px;
+  background: rgba(252, 247, 235, 0.96);
+  backdrop-filter: blur(5px);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.34);
+  max-height: 62%;
+  overflow-y: auto;
+}
+body.is-mobile .sc-sextant-panel.is-mode-lunar {
+  background: rgba(240, 246, 252, 0.96);
+}
+body.is-mobile .sc-sext-badge { font-size: 10.5px; padding: 2px 7px; }
+body.is-mobile .sc-sext-summary { font-size: 11px; }
+body.is-mobile .sc-sext-btn { font-size: 11px; padding: 3px 7px; }
+body.is-mobile .sc-sext-metrics { gap: 4px; }
+body.is-mobile .sc-sext-kv { padding: 2px 6px; min-width: 0; }
+body.is-mobile .sc-sext-k { font-size: 9px; }
+body.is-mobile .sc-sext-v { font-size: 11.5px; }
+body.is-mobile .sc-sext-kv.is-primary .sc-sext-v { font-size: 12.5px; }
+body.is-mobile .sc-sext-subbar { font-size: 10.5px; gap: 4px; }
+body.is-mobile .sc-sext-breakdown { font-size: 10px; }
+body.is-mobile .sc-sext-cand-btn { font-size: 10.5px; padding: 2px 7px; }
+body.is-mobile .sc-sext-settings { gap: 4px; padding-top: 4px; font-size: 10.5px; }
+body.is-mobile .sc-sext-settings label { padding: 2px 5px; }
+body.is-mobile .sc-sext-settings input[type="number"] { width: 2.7rem; font-size: 11px; }
+body.is-mobile .sc-sext-settings select { font-size: 10.5px; }
+
+/* Dark Night-Vision Styling for Mobile Pretend Sextant Dock */
+body.is-mobile.is-theme-night .sc-sextant-panel {
+  background: rgba(11, 24, 40, 0.95);
+  border-color: #d9b061;
+  color: #e6eff8;
+  color-scheme: dark;
+}
+body.is-mobile.is-theme-night .sc-sextant-panel.is-mode-lunar {
+  background: rgba(10, 24, 42, 0.95);
+  border-color: #68d1ff;
+}
+body.is-mobile.is-theme-night .sc-sext-summary { color: #e6eff8; }
+body.is-mobile.is-theme-night .sc-sext-kv {
+  background: #0d1d30;
+  border-color: #2b4768;
+}
+body.is-mobile.is-theme-night .sc-sext-kv.is-primary {
+  background: #211d12;
+  border-color: #d9b061;
+  border-left-color: #ffd257;
+}
+body.is-mobile.is-theme-night .sc-sextant-panel.is-mode-lunar .sc-sext-kv.is-primary {
+  background: #102940;
+  border-color: #53b5e8;
+  border-left-color: #68d1ff;
+}
+body.is-mobile.is-theme-night .sc-sext-k { color: #9ab7d4; }
+body.is-mobile.is-theme-night .sc-sext-v { color: #fffaf0; }
+body.is-mobile.is-theme-night .sc-sext-breakdown { color: #8fc7f4; }
+body.is-mobile.is-theme-night .sc-sext-btn {
+  background: #132840;
+  color: #e6eff8;
+  border-color: #355478;
+}
+body.is-mobile.is-theme-night .sc-sext-btn-cta {
+  background: #d9b061;
+  color: #0b1828;
+  border-color: #f3d48c;
+}
+body.is-mobile.is-theme-night .sc-sextant-panel.is-mode-lunar .sc-sext-btn-cta {
+  background: #68d1ff;
+  color: #071422;
+  border-color: #a6e5ff;
+}
+body.is-mobile.is-theme-night .sc-sext-cand-btn {
+  background: #132840;
+  color: #dff1ff;
+  border-color: #468ab8;
+}
+body.is-mobile.is-theme-night .sc-sext-cand-btn.is-picked {
+  background: #68d1ff;
+  color: #071422;
+}
+body.is-mobile.is-theme-night .sc-sext-settings { border-top-color: #2c4766; }
+body.is-mobile.is-theme-night .sc-sext-settings label {
+  background: #091523;
+  border-color: #345274;
+  color: #e6eff8;
+}
+body.is-mobile.is-theme-night .sc-sext-settings input,
+body.is-mobile.is-theme-night .sc-sext-settings select { color: #e6eff8; }
+body.is-mobile.is-theme-night .sc-sext-settings select option { background: #091523; color: #e6eff8; }
+body.is-mobile.is-theme-night .sc-sext-warn-pill {
+  background: #3d1c22;
+  color: #ff9c92;
+  border-color: #a94438;
 }
 
 /* ── Mobile Hamburger Slide-Over Drawer (inherits #mobile-stage landscape orientation!) ── */

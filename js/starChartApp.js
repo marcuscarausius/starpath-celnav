@@ -84,7 +84,25 @@
     centerSha: 180,
     cam: { zoom: 1.0, cx: WORLD_W / 2, cy: WORLD_H / 2 },
     activeRegion: 'full',
-    fontScale: 100
+    fontScale: 100,
+    // Pretend Sextant Measurement state
+    sextantMode: 'off', // 'off' | 'sun' | 'lunar-pick' | 'lunar-ready'
+    lunarTargetId: null,
+    sextantSettingsOpen: false,
+    sextantCfg: {
+      heVal: 10,
+      heUnit: 'ft',
+      icSign: 1,
+      icMin: 0.0,
+      weSign: 1,
+      weM: 0,
+      weS: 0,
+      tempC: 10,
+      pressureMb: 1010,
+      sunLimb: 'LL',
+      moonAltLimb: 'LL',
+      moonDistLimb: 'auto'
+    }
   };
 
   let snapshot = null;
@@ -379,6 +397,7 @@
     renderConstellationsLayer();
     renderNavStarsLayer();
     renderSolarSystemLayer();
+    renderSextantOverlay();
     renderSelectionReticle();
   }
 
@@ -997,6 +1016,521 @@
     }
   }
 
+  // ── Pretend Sextant Measurement Engine, SVG Overlay & Panel ────────────────
+  function fmtSignedMin(v, dec = 1) {
+    if (!Number.isFinite(v)) return '0.0';
+    const sign = v < 0 ? '−' : '+';
+    return `${sign}${Math.abs(v).toFixed(dec)}`;
+  }
+
+  function getSignedObserverCoords() {
+    const latSign = state.obsLatHemi === 'S' ? -1 : 1;
+    const lonSign = state.obsLonHemi === 'W' ? -1 : 1;
+    return {
+      latDeg: latSign * Math.abs(state.obsLatDeg),
+      lonEastDeg: lonSign * Math.abs(state.obsLonDeg)
+    };
+  }
+
+  function getSextantSignedIcMin() {
+    return (state.sextantCfg.icSign < 0 ? -1 : 1) * Math.abs(state.sextantCfg.icMin || 0);
+  }
+
+  function getSextantSignedWeSec() {
+    const s = state.sextantCfg;
+    const total = Math.abs(s.weM || 0) * 60 + Math.abs(s.weS || 0);
+    return (s.weSign < 0 ? -1 : 1) * total;
+  }
+
+  function loadSextantCfg() {
+    try {
+      const raw = localStorage.getItem('celnav_sextant_cfg');
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        Object.assign(state.sextantCfg, parsed);
+      }
+    } catch (_) { /* ignore storage errors */ }
+  }
+
+  function saveSextantCfg() {
+    try {
+      localStorage.setItem('celnav_sextant_cfg', JSON.stringify(state.sextantCfg));
+    } catch (_) { /* ignore storage errors */ }
+  }
+
+  function syncSextantSettingsInputs() {
+    const c = state.sextantCfg;
+    $('in-sext-he').value = String(c.heVal);
+    $('in-sext-he-unit').value = c.heUnit;
+    $('in-sext-ic-sign').value = String(c.icSign < 0 ? -1 : 1);
+    $('in-sext-ic').value = Number(c.icMin || 0).toFixed(1);
+    $('in-sext-we-sign').value = String(c.weSign < 0 ? -1 : 1);
+    $('in-sext-we-m').value = String(Math.round(c.weM || 0));
+    $('in-sext-we-s').value = String(Math.round(c.weS || 0));
+    $('in-sext-sun-limb').value = c.sunLimb;
+    $('in-sext-dist-limb').value = c.moonDistLimb;
+    $('in-sext-moon-alt-limb').value = c.moonAltLimb;
+    $('in-sext-temp').value = String(c.tempC);
+    $('in-sext-press').value = String(c.pressureMb);
+  }
+
+  function readSextantSettingsInputs() {
+    const c = state.sextantCfg;
+    c.heVal = Math.max(0, Math.min(300, parseFloat($('in-sext-he').value) || 0));
+    c.heUnit = $('in-sext-he-unit').value === 'm' ? 'm' : 'ft';
+    c.icSign = parseInt($('in-sext-ic-sign').value, 10) < 0 ? -1 : 1;
+    c.icMin = Math.max(0, Math.min(30, parseFloat($('in-sext-ic').value) || 0));
+    c.weSign = parseInt($('in-sext-we-sign').value, 10) < 0 ? -1 : 1;
+    c.weM = Math.max(0, Math.min(59, Math.floor(parseFloat($('in-sext-we-m').value) || 0)));
+    c.weS = Math.max(0, Math.min(59, Math.floor(parseFloat($('in-sext-we-s').value) || 0)));
+    c.sunLimb = $('in-sext-sun-limb').value === 'UL' ? 'UL' : 'LL';
+    c.moonDistLimb = $('in-sext-dist-limb').value || 'auto';
+    c.moonAltLimb = $('in-sext-moon-alt-limb').value === 'UL' ? 'UL' : 'LL';
+    c.tempC = Math.max(-40, Math.min(50, parseFloat($('in-sext-temp').value) || 10));
+    c.pressureMb = Math.max(920, Math.min(1060, parseFloat($('in-sext-press').value) || 1010));
+    saveSextantCfg();
+  }
+
+  function synthesizeBodyAltitude(bodyId) {
+    if (!snapshot || !Engine.synthesizeAltitudeSight) return null;
+    const { latDeg, lonEastDeg } = getSignedObserverCoords();
+    const c = state.sextantCfg;
+    return Engine.synthesizeAltitudeSight({
+      bodyId,
+      utc: snapshot.utc,
+      latDeg,
+      lonEastDeg,
+      heVal: c.heVal,
+      heUnit: c.heUnit,
+      icMin: getSextantSignedIcMin(),
+      watchErrSec: getSextantSignedWeSec(),
+      tempC: c.tempC,
+      pressureMb: c.pressureMb,
+      locationLabel: state.obsLocLabel
+    });
+  }
+
+  function computeCurrentSunSight() {
+    const bodyId = state.sextantCfg.sunLimb === 'UL' ? 'sun-ul' : 'sun-ll';
+    return synthesizeBodyAltitude(bodyId);
+  }
+
+  function computeCurrentLunarSight() {
+    if (!snapshot || !state.lunarTargetId || !Engine.synthesizeLunarDistanceSight) return null;
+    const { latDeg, lonEastDeg } = getSignedObserverCoords();
+    const c = state.sextantCfg;
+    return Engine.synthesizeLunarDistanceSight({
+      otherBodyId: state.lunarTargetId,
+      utc: snapshot.utc,
+      latDeg,
+      lonEastDeg,
+      heVal: c.heVal,
+      heUnit: c.heUnit,
+      icMin: getSextantSignedIcMin(),
+      instErrMin: 0,
+      watchErrSec: getSextantSignedWeSec(),
+      moonAltLimb: c.moonAltLimb,
+      otherAltLimb: c.sunLimb,
+      moonDistLimb: c.moonDistLimb,
+      tempC: c.tempC,
+      pressureMb: c.pressureMb,
+      locationLabel: state.obsLocLabel
+    });
+  }
+
+  function appendSvgCallout(parent, wx, wy, text, bgCls = '', dyOffset = -14) {
+    const padX = 7;
+    const estW = Math.max(66, text.length * 6.5 + padX * 2);
+    const boxH = 20;
+    const wrap = svgEl('g', { transform: `translate(${wx.toFixed(1)},${wy.toFixed(1)})`, 'pointer-events': 'none' });
+    const inner = svgEl('g', { class: 'sym-keep' });
+    inner.appendChild(svgEl('rect', {
+      x: (-estW / 2).toFixed(1),
+      y: (dyOffset - boxH / 2).toFixed(1),
+      width: estW.toFixed(1),
+      height: boxH,
+      rx: 4,
+      ry: 4,
+      class: `sext-callout-bg${bgCls ? ' ' + bgCls : ''}`
+    }));
+    inner.appendChild(svgEl('text', {
+      x: 0,
+      y: (dyOffset + 3.8).toFixed(1),
+      'text-anchor': 'middle',
+      class: 'sext-callout-txt'
+    }, text));
+    wrap.appendChild(inner);
+    parent.appendChild(wrap);
+  }
+
+  function renderSextantOverlay() {
+    const g = $('layer-sextant');
+    if (!g) return;
+    g.innerHTML = '';
+    if (state.sextantMode === 'off' || !snapshot) return;
+
+    const leftSha = getLeftSha();
+
+    if (state.sextantMode === 'sun') {
+      const sun = snapshot.sun;
+      const obs = snapshot.observer;
+      if (!sun || !obs) return;
+
+      const sight = computeCurrentSunSight();
+      const below = sun.hcDeg < 0;
+      const arc = Engine.computeVerticalArc(obs.latDeg, obs.lhaAries, sun.znDeg, sun.hcDeg, leftSha, 36);
+
+      // Draw exact vertical altitude circle from horizon footpoint (Hc=0°) up/down to Sun
+      for (let i = 0; i < arc.pts.length - 1; i++) {
+        const a = arc.pts[i];
+        const b = arc.pts[i + 1];
+        const x1 = offsetToX(a.u), y1 = decToY(a.dec);
+        const x2 = offsetToX(b.u), y2 = decToY(b.dec);
+        appendWrappedSegment(g, x1, y1, x2, y2, 'sext-alt-halo');
+        appendWrappedSegment(g, x1, y1, x2, y2, below ? 'sext-alt-arc is-below' : 'sext-alt-arc');
+      }
+
+      // Altitude graduation ticks along vertical circle
+      for (const tk of arc.ticks) {
+        const tx = offsetToX(tk.u), ty = decToY(tk.dec);
+        const tw = svgEl('g', { transform: `translate(${tx.toFixed(1)},${ty.toFixed(1)})`, 'pointer-events': 'none' });
+        const ti = svgEl('g', { class: 'sym-keep' });
+        ti.appendChild(svgEl('line', { x1: -4.5, y1: 0, x2: 4.5, y2: 0, class: 'sext-alt-tick' }));
+        ti.appendChild(svgEl('text', { x: 7, y: 3, 'text-anchor': 'start', class: 'sext-alt-tick-lbl' }, `${Math.abs(Math.round(tk.altDeg))}°`));
+        tw.appendChild(ti);
+        g.appendChild(tw);
+      }
+
+      // Horizon footpoint marker + Azimuth label
+      const fx = offsetToX(arc.foot.u), fy = decToY(arc.foot.dec);
+      const fw = svgEl('g', { transform: `translate(${fx.toFixed(1)},${fy.toFixed(1)})`, 'pointer-events': 'none' });
+      const fi = svgEl('g', { class: 'sym-keep' });
+      fi.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 4.4, class: below ? 'sext-foot-dot is-below' : 'sext-foot-dot' }));
+      fi.appendChild(svgEl('text', {
+        x: 8, y: below ? -6 : 12,
+        'text-anchor': 'start',
+        class: 'sext-alt-tick-lbl'
+      }, `Horizon · Zn ${Math.round(sun.znDeg)}°`));
+      fw.appendChild(fi);
+      g.appendChild(fw);
+
+      // Sun highlight ring
+      const sx = shaToX(sun.sha), sy = decToY(sun.dec);
+      const sw = svgEl('g', { transform: `translate(${sx.toFixed(1)},${sy.toFixed(1)})`, 'pointer-events': 'none' });
+      const si = svgEl('g', { class: 'sym-keep' });
+      si.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 17, class: 'sext-target-ring is-sun' }));
+      sw.appendChild(si);
+      g.appendChild(sw);
+
+      // Callout badge at midpoint of vertical altitude drop
+      const mx = offsetToX(arc.mid.u), my = decToY(arc.mid.dec);
+      const calloutTxt = sight && sight.aboveAppHorizon
+        ? `Hs ${M.fmtDM(sight.hsDeg, 1)} · Alt ${sun.hcDeg.toFixed(1)}°`
+        : `Below Horizon (${sun.hcDeg.toFixed(1)}°)`;
+      appendSvgCallout(g, mx, my, calloutTxt, below ? 'is-below' : '', 0);
+      return;
+    }
+
+    if (state.sextantMode === 'lunar-pick' || state.sextantMode === 'lunar-ready') {
+      const moon = snapshot.moon;
+      if (!moon) return;
+      const mx = shaToX(moon.sha), my = decToY(moon.dec);
+
+      const mw = svgEl('g', { transform: `translate(${mx.toFixed(1)},${my.toFixed(1)})`, 'pointer-events': 'none' });
+      const mi = svgEl('g', { class: 'sym-keep' });
+      mi.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 17.5, class: state.sextantMode === 'lunar-pick' ? 'sext-pick-pulse' : 'sext-target-ring' }));
+      mw.appendChild(mi);
+      g.appendChild(mw);
+
+      if (state.sextantMode === 'lunar-pick') {
+        appendSvgCallout(g, mx, my, '☾ Tap 2nd body to measure', 'is-lunar', -26);
+        return;
+      }
+
+      const target = findBodyById(state.lunarTargetId);
+      if (!target) return;
+
+      const lunarSight = computeCurrentLunarSight();
+      const gc = Engine.computeGreatCircleArc(moon.sha, moon.dec, target.sha, target.dec, leftSha, 48);
+      const warnArc = lunarSight && !lunarSight.bothAboveHorizon;
+
+      for (let i = 0; i < gc.pts.length - 1; i++) {
+        const a = gc.pts[i];
+        const b = gc.pts[i + 1];
+        const x1 = offsetToX(a.u), y1 = decToY(a.dec);
+        const x2 = offsetToX(b.u), y2 = decToY(b.dec);
+        appendWrappedSegment(g, x1, y1, x2, y2, 'sext-lunar-halo');
+        appendWrappedSegment(g, x1, y1, x2, y2, warnArc ? 'sext-lunar-arc is-warn' : 'sext-lunar-arc');
+      }
+
+      // Target body highlight ring
+      const tx = shaToX(target.sha), ty = decToY(target.dec);
+      const tw = svgEl('g', { transform: `translate(${tx.toFixed(1)},${ty.toFixed(1)})`, 'pointer-events': 'none' });
+      const ti = svgEl('g', { class: 'sym-keep' });
+      ti.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 16, class: 'sext-target-ring' }));
+      tw.appendChild(ti);
+      g.appendChild(tw);
+
+      // Midpoint distance callout badge
+      const midX = offsetToX(gc.mid.u), midY = decToY(gc.mid.dec);
+      const limbTag = lunarSight ? (lunarSight.resolvedDistLimb === 'far' ? 'Far' : 'Near') : '';
+      const labelTxt = lunarSight
+        ? `Ds ${M.fmtDM(Math.max(0, lunarSight.dsDeg), 1)} (${limbTag}) · D ${gc.distDeg.toFixed(1)}°`
+        : `D ${M.fmtDM(gc.distDeg, 1)}`;
+      appendSvgCallout(g, midX, midY, labelTxt, 'is-lunar', -14);
+    }
+  }
+
+  function renderSextantPanel() {
+    const panel = $('sextant-panel');
+    const isSun = state.sextantMode === 'sun';
+    const isLunar = state.sextantMode === 'lunar-pick' || state.sextantMode === 'lunar-ready';
+
+    $('btn-center-sun').classList.toggle('is-active', isSun);
+    $('btn-center-moon').classList.toggle('is-active', isLunar);
+    $('btn-mob-sun').classList.toggle('is-sext-active-sun', isSun);
+    $('btn-mob-moon').classList.toggle('is-sext-active-lunar', isLunar);
+
+    if (state.sextantMode === 'off' || !snapshot) {
+      panel.hidden = true;
+      return;
+    }
+
+    panel.hidden = false;
+    panel.classList.toggle('is-mode-lunar', isLunar);
+    $('mobile-sel-bar').hidden = true;
+    $('sextant-settings').hidden = !state.sextantSettingsOpen;
+    $('btn-sext-settings').classList.toggle('is-open', state.sextantSettingsOpen);
+    $('btn-sext-settings').setAttribute('aria-expanded', String(state.sextantSettingsOpen));
+
+    $('wrap-sext-sun-limb').hidden = !isSun;
+    $('wrap-sext-lunar-limb').hidden = !isLunar;
+    $('wrap-sext-moon-alt-limb').hidden = !isLunar;
+
+    const badge = $('sext-mode-badge');
+    const summary = $('sext-summary-line');
+    const metrics = $('sext-metrics');
+    const subbar = $('sext-subbar');
+    const cta = $('btn-sext-open-lab');
+
+    if (isSun) {
+      const sight = computeCurrentSunSight();
+      if (!sight) return;
+      const w = sight.watch;
+      const zdStr = w.zdHours >= 0 ? `+${w.zdHours}` : `${w.zdHours}`;
+      badge.textContent = `☉ Sun Sight (${sight.limb})`;
+      summary.textContent = `${state.obsLocLabel} · WT ${M.pad2(w.wtH)}:${M.pad2(w.wtM)}:${M.pad2(w.wtS)} (ZD ${zdStr})`;
+
+      cta.href = sight.form104Url;
+      cta.textContent = 'Open in Form 104 →';
+      cta.hidden = false;
+
+      const hcText = sight.hcDeg >= 0
+        ? M.fmtDM(sight.hcDeg, 1)
+        : `−${M.fmtDM(Math.abs(sight.hcDeg), 1)}`;
+
+      if (sight.aboveAppHorizon) {
+        metrics.innerHTML = `
+          <div class="sc-sext-kv is-primary"><span class="sc-sext-k">Expected Sextant Hs</span><span class="sc-sext-v">${M.fmtDM(sight.hsDeg, 1)}</span></div>
+          <div class="sc-sext-kv"><span class="sc-sext-k">Apparent Alt Ha</span><span class="sc-sext-v">${M.fmtDM(sight.haDeg, 1)}</span></div>
+          <div class="sc-sext-kv"><span class="sc-sext-k">True Alt Hc</span><span class="sc-sext-v">${hcText}</span></div>
+          <div class="sc-sext-kv"><span class="sc-sext-k">Azimuth Zn</span><span class="sc-sext-v">${sight.znDeg.toFixed(1)}° T</span></div>
+        `;
+      } else {
+        metrics.innerHTML = `
+          <div class="sc-sext-kv is-warn"><span class="sc-sext-k">Sun Below Horizon</span><span class="sc-sext-v">${hcText}</span></div>
+          <div class="sc-sext-kv"><span class="sc-sext-k">Azimuth Zn</span><span class="sc-sext-v">${sight.znDeg.toFixed(1)}° T</span></div>
+        `;
+      }
+
+      const subParts = [];
+      if (!sight.aboveAppHorizon) {
+        subParts.push(`<span class="sc-sext-warn-pill">Sun is set (${sight.hcDeg.toFixed(1)}°) — step UTC time (+10m / +1h) to daylight for a live sextant reading</span>`);
+      } else {
+        if (sight.isLowAltitude) {
+          subParts.push(`<span class="sc-sext-warn-pill">Low altitude (&lt; 5°): atmospheric refraction is large &amp; sensitive to T/P</span>`);
+        }
+        const heStr = `${state.sextantCfg.heVal}${state.sextantCfg.heUnit}`;
+        subParts.push(`<span class="sc-sext-breakdown">Dip −${sight.dip.dipArcmin.toFixed(1)}′ (${heStr}) · IC ${fmtSignedMin(sight.icMin)}′ · Ref ${fmtSignedMin(sight.refractionMin)}′ · PA ${fmtSignedMin(sight.parallaxMin, 2)}′ · SD ${fmtSignedMin(sight.sdMin)}′</span>`);
+      }
+      subbar.innerHTML = subParts.join(' ');
+      return;
+    }
+
+    if (state.sextantMode === 'lunar-pick') {
+      badge.textContent = '☾ Lunar Distance';
+      summary.textContent = 'Tap/click the Sun, a planet, or any star to measure angular distance from the Moon';
+      cta.hidden = true;
+      metrics.innerHTML = '';
+
+      const cands = Engine.rankLunarCandidates(snapshot, 5);
+      const parts = [];
+      if (snapshot.moon && snapshot.observer && !snapshot.moon.aboveHorizon) {
+        parts.push(`<span class="sc-sext-warn-pill">Moon currently below horizon (${snapshot.moon.hcDeg.toFixed(1)}°)</span>`);
+      }
+      if (cands.length) {
+        parts.push('<span style="font-weight:700;">Quick picks:</span>');
+        for (const c of cands) {
+          parts.push(`<button type="button" class="sc-sext-cand-btn" data-lunar-pick="${escHtml(c.id)}">${escHtml(c.glyph)} ${escHtml(c.name)} <small>${c.distDeg.toFixed(0)}° · ${c.rateMinPerHr.toFixed(0)}′/h</small></button>`);
+        }
+      }
+      subbar.innerHTML = parts.join('');
+      subbar.querySelectorAll('[data-lunar-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => selectLunarCompanion(btn.dataset.lunarPick));
+      });
+      return;
+    }
+
+    // state.sextantMode === 'lunar-ready'
+    const target = findBodyById(state.lunarTargetId);
+    const lunar = computeCurrentLunarSight();
+    if (!target || !lunar) {
+      state.sextantMode = 'lunar-pick';
+      renderSextantPanel();
+      return;
+    }
+
+    const w = lunar.watch;
+    const limbLabel = lunar.resolvedDistLimb === 'far' ? 'Far Limb' : 'Near Limb';
+    badge.textContent = `☾ Moon ↔ ${target.name}`;
+    summary.textContent = `${limbLabel} · Watch GMT ${M.pad2(w.watchH)}:${M.pad2(w.watchM)}:${M.pad2(w.watchS)} · ${lunar.rateMinPerHr.toFixed(1)}′/hr`;
+
+    cta.href = lunar.lunarUrl;
+    cta.textContent = 'Open in Lunar Lab →';
+    cta.hidden = false;
+
+    const fmtAltPair = (hc, hs) => (hc >= 0 && hs >= 0 ? M.fmtDM(hs, 1) : `Set (${hc.toFixed(1)}°)`);
+    metrics.innerHTML = `
+      <div class="sc-sext-kv is-primary"><span class="sc-sext-k">Expected Sextant Ds (${lunar.resolvedDistLimb === 'far' ? 'Far' : 'Near'})</span><span class="sc-sext-v">${M.fmtDM(Math.max(0, lunar.dsDeg), 1)}</span></div>
+      <div class="sc-sext-kv"><span class="sc-sext-k">Apparent Da</span><span class="sc-sext-v">${M.fmtDM(lunar.daDeg, 1)}</span></div>
+      <div class="sc-sext-kv"><span class="sc-sext-k">True Cleared D</span><span class="sc-sext-v">${M.fmtDM(lunar.trueDistDeg, 1)}</span></div>
+      <div class="sc-sext-kv"><span class="sc-sext-k">Moon Hs (${lunar.moonAltLimb})</span><span class="sc-sext-v">${fmtAltPair(lunar.moonHcDeg, lunar.hsMoonDeg)}</span></div>
+      <div class="sc-sext-kv"><span class="sc-sext-k">${escHtml(target.name)} Hs</span><span class="sc-sext-v">${fmtAltPair(lunar.otherHcDeg, lunar.hsOtherDeg)}</span></div>
+    `;
+
+    const subParts = [];
+    if (!lunar.bothAboveHorizon) {
+      const lowList = [];
+      if (lunar.moonHcDeg < 0) lowList.push(`Moon (${lunar.moonHcDeg.toFixed(1)}°)`);
+      if (lunar.otherHcDeg < 0) lowList.push(`${target.name} (${lunar.otherHcDeg.toFixed(1)}°)`);
+      subParts.push(`<span class="sc-sext-warn-pill">Below horizon: ${escHtml(lowList.join(', '))} — step UTC time or use Computed Hc in Lunar Lab</span>`);
+    }
+    const t6Note = lunar.t6TotalMin >= 0.01 ? ` − T6 Oblique ${lunar.t6TotalMin.toFixed(2)}′` : '';
+    const t5Note = lunar.t5SunSD > 0 ? ` + T5 Sun SD ${lunar.t5SunSD.toFixed(2)}′` : '';
+    subParts.push(`<span class="sc-sext-breakdown">T4 Moon SD ${lunar.t4.sdAug.toFixed(2)}′${t5Note}${t6Note} · IC ${fmtSignedMin(lunar.icMin)}′ · Dip −${lunar.dip.dipArcmin.toFixed(1)}′ · Tap any other body to re-measure</span>`);
+    subbar.innerHTML = subParts.join(' ');
+  }
+
+  function closeSextantMode() {
+    state.sextantMode = 'off';
+    state.lunarTargetId = null;
+    state.sextantSettingsOpen = false;
+    renderSextantOverlay();
+    renderSextantPanel();
+  }
+
+  function startSunSightMode() {
+    if (!snapshot) return;
+    if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
+    if (state.sextantMode === 'sun') {
+      closeSextantMode();
+      return;
+    }
+    let needsRecompute = false;
+    if (!state.showSolarSys) {
+      state.showSolarSys = true;
+      $('opt-solarsys').checked = true;
+      needsRecompute = true;
+    }
+    if (!state.showObserver) {
+      state.showObserver = true;
+      $('opt-observer').checked = true;
+      $('observer-bar').hidden = false;
+      needsRecompute = true;
+    }
+    state.sextantMode = 'sun';
+    state.lunarTargetId = null;
+    state.selectedId = 'sun';
+    if (needsRecompute) recomputeAndRender();
+    else {
+      renderSextantOverlay();
+      renderSextantPanel();
+      renderSelectionReticle();
+      renderSolarSystemCards();
+      renderInspector();
+    }
+
+    // Center on Sun and frame both the Sun and its horizon footpoint cleanly!
+    const sun = snapshot.sun;
+    const obs = snapshot.observer;
+    let targetCenterSha = sun.sha;
+    let targetDec = sun.dec;
+    let targetZoom = Math.max(1.5, Math.min(2.3, state.cam.zoom));
+    if (obs) {
+      const arc = Engine.computeVerticalArc(obs.latDeg, obs.lhaAries, sun.znDeg, sun.hcDeg, getLeftSha(), 16);
+      const dSha = M.wrap180(arc.foot.sha - sun.sha);
+      const spanSha = Math.abs(dSha);
+      const spanDec = Math.abs(sun.dec - arc.foot.dec);
+      targetCenterSha = M.wrap360(sun.sha + dSha * 0.35);
+      targetDec = Math.max(-68, Math.min(68, (sun.dec + arc.foot.dec) / 2));
+      const zoomByDec = 115 / Math.max(28, spanDec + 24);
+      const zoomBySha = 270 / Math.max(60, spanSha + 40);
+      targetZoom = Math.max(1.25, Math.min(2.2, Math.min(zoomByDec, zoomBySha)));
+    }
+    animateRotateTo(targetCenterSha, targetZoom, targetDec, 340);
+  }
+
+  function startLunarSightMode() {
+    if (!snapshot) return;
+    if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
+    if (state.sextantMode === 'lunar-pick' || state.sextantMode === 'lunar-ready') {
+      closeSextantMode();
+      return;
+    }
+    let needsRecompute = false;
+    if (!state.showSolarSys) {
+      state.showSolarSys = true;
+      $('opt-solarsys').checked = true;
+      needsRecompute = true;
+    }
+    if (!state.showObserver) {
+      state.showObserver = true;
+      $('opt-observer').checked = true;
+      $('observer-bar').hidden = false;
+      needsRecompute = true;
+    }
+    state.sextantMode = 'lunar-pick';
+    state.lunarTargetId = null;
+    state.selectedId = 'moon';
+    if (needsRecompute) recomputeAndRender();
+    else {
+      renderSextantOverlay();
+      renderSextantPanel();
+      renderSelectionReticle();
+      renderSolarSystemCards();
+      renderInspector();
+    }
+
+    // Center on Moon at a wide-enough zoom so nearby stars/Sun/planets are easy to tap
+    const targetZoom = Math.max(1.0, Math.min(state.cam.zoom, 1.55));
+    animateRotateTo(snapshot.moon.sha, targetZoom, snapshot.moon.dec * 0.45, 340);
+  }
+
+  function selectLunarCompanion(bodyId) {
+    if (!bodyId || bodyId === 'moon') return;
+    state.sextantMode = 'lunar-ready';
+    state.lunarTargetId = bodyId;
+    state.selectedId = bodyId;
+    if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
+    renderSextantOverlay();
+    renderSextantPanel();
+    renderSelectionReticle();
+    renderSolarSystemCards();
+    renderInspector();
+    highlightSelectedTableRow();
+  }
+
   function renderSelectionReticle() {
     const g = $('layer-selection');
     g.innerHTML = '';
@@ -1122,6 +1656,21 @@
   }
 
   function selectBody(id, shouldPanZoom = false) {
+    // When in Moon Lunar Distance mode, clicking/tapping any 2nd body measures Moon <-> body!
+    if (state.sextantMode === 'lunar-pick' || state.sextantMode === 'lunar-ready') {
+      if (id && id !== 'moon') {
+        selectLunarCompanion(id);
+        return;
+      }
+      if (id === 'moon' && state.sextantMode === 'lunar-ready') {
+        state.sextantMode = 'lunar-pick';
+        state.lunarTargetId = null;
+        renderSextantOverlay();
+        renderSextantPanel();
+        return;
+      }
+    }
+
     state.selectedId = id;
     renderSelectionReticle();
     renderSolarSystemCards();
@@ -1132,7 +1681,7 @@
       if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
       focusBodyOnChart(findBodyById(id), 3.0);
     }
-    if (state.isMobile && !state.mobileDrawerOpen) {
+    if (state.isMobile && !state.mobileDrawerOpen && state.sextantMode === 'off') {
       showMobileSelectionBar(findBodyById(id));
     }
   }
@@ -1301,6 +1850,7 @@
       note = 'Apparent coordinates include proper motion from J2000.0, rigorous IAU 1976 precession (ζ, z, θ), nutation, and annual aberration — matching Form 104 and Lunar Distance.';
     }
 
+    let sextLinkHtml = '';
     if (state.showObserver && Number.isFinite(body.hcDeg)) {
       pills.push(
         body.aboveHorizon
@@ -1312,6 +1862,19 @@
         ['Computed Altitude (Hc)', `${body.hcDeg.toFixed(1)}° (${body.aboveHorizon ? 'Visible' : 'Set'})`],
         ['True Azimuth (Zn)', `${body.znDeg.toFixed(1)}° T`]
       );
+      const f104BodyId = body.kind === 'sun'
+        ? (state.sextantCfg.sunLimb === 'UL' ? 'sun-ul' : 'sun-ll')
+        : body.kind === 'moon'
+          ? (state.sextantCfg.moonAltLimb === 'UL' ? 'moon-ul' : 'moon-ll')
+          : body.id;
+      const synth = synthesizeBodyAltitude(f104BodyId);
+      if (synth && synth.aboveAppHorizon) {
+        dl.push(
+          ['Apparent Altitude (Ha)', M.fmtDM(synth.haDeg, 1)],
+          ['Expected Sextant (Hs)', M.fmtDM(synth.hsDeg, 1)]
+        );
+        sextLinkHtml = `<div style="margin-top:0.55rem;"><a class="sc-sext-btn sc-sext-btn-cta" href="${escHtml(synth.form104Url)}">Open ${escHtml(body.name)} Sight in Form 104 →</a></div>`;
+      }
     }
 
     box.innerHTML = `
@@ -1326,6 +1889,7 @@
       <dl class="sc-insp-dl">
         ${dl.map(([k, v]) => `<dt>${k}</dt><dd>${escHtml(v)}</dd>`).join('')}
       </dl>
+      ${sextLinkHtml}
       <p class="sc-insp-note">${note}</p>
     `;
   }
@@ -1423,6 +1987,7 @@
 
     updateRotationUI();
     renderSkyLayers();
+    renderSextantPanel();
     renderSolarSystemCards();
     renderInspector();
     renderStarIndexTable();
@@ -2060,12 +2625,6 @@
       if (animRafId) { cancelAnimationFrame(animRafId); animRafId = null; }
       setCenterShaImmediate(parseFloat(e.target.value) || 0);
     });
-    const centerOnMoon = () => {
-      if (!snapshot) return;
-      if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
-      selectBody('moon', false);
-      animateRotateTo(snapshot.moon.sha, state.cam.zoom, null, 320);
-    };
     const centerOnHorizon = () => {
       if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
       if (!state.showObserver) {
@@ -2078,17 +2637,34 @@
         animateRotateTo(snapshot.observer.zenithSha, state.cam.zoom, null, 320);
       }
     };
-    $('btn-center-moon').addEventListener('click', centerOnMoon);
-    $('btn-center-sun').addEventListener('click', () => {
-      if (!snapshot) return;
-      if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
-      selectBody('sun', false);
-      animateRotateTo(snapshot.sun.sha, state.cam.zoom, null, 320);
-    });
+    $('btn-center-moon').addEventListener('click', startLunarSightMode);
+    $('btn-center-sun').addEventListener('click', startSunSightMode);
     $('btn-center-zenith').addEventListener('click', centerOnHorizon);
     $('btn-center-usno').addEventListener('click', () => {
       if (state.isMobile && state.mobileDrawerOpen) closeMobileDrawer();
       animateRotateTo(180, state.cam.zoom, null, 300);
+    });
+
+    // Pretend Sextant Panel & Settings Controls
+    $('btn-sext-close').addEventListener('click', closeSextantMode);
+    $('btn-sext-settings').addEventListener('click', () => {
+      state.sextantSettingsOpen = !state.sextantSettingsOpen;
+      renderSextantPanel();
+    });
+    const onSextCfgChange = () => {
+      readSextantSettingsInputs();
+      renderSextantOverlay();
+      renderSextantPanel();
+      renderInspector();
+    };
+    [
+      'in-sext-he', 'in-sext-he-unit', 'in-sext-ic-sign', 'in-sext-ic',
+      'in-sext-we-sign', 'in-sext-we-m', 'in-sext-we-s',
+      'in-sext-sun-limb', 'in-sext-dist-limb', 'in-sext-moon-alt-limb',
+      'in-sext-temp', 'in-sext-press'
+    ].forEach((id) => {
+      const el = $(id);
+      if (el) el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', onSextCfgChange);
     });
 
     // Mobile Rail & Drawer Controls
@@ -2101,8 +2677,8 @@
     document.querySelectorAll('.mob-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => switchMobileTab(btn.dataset.mobTab));
     });
-    $('btn-mob-moon').addEventListener('click', centerOnMoon);
-    $('btn-mob-horizon').addEventListener('click', centerOnHorizon);
+    $('btn-mob-moon').addEventListener('click', startLunarSightMode);
+    $('btn-mob-sun').addEventListener('click', startSunSightMode);
     $('btn-mob-time-fwd').addEventListener('click', () => {
       stopAnimation();
       stepUTCMinutes(10);
@@ -2159,6 +2735,8 @@
   // ── Bootstrap ──────────────────────────────────────────────────────────────
   function init() {
     initFontScale();
+    loadSextantCfg();
+    syncSextantSettingsInputs();
     renderPresetButtons();
     renderRegionButtons();
     bindChartInteractions();

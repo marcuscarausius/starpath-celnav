@@ -1047,12 +1047,129 @@
     $('btn-sph-reset').addEventListener('click', () => { state.sphereAz = 40; state.sphereEl = 24; if (lastCtx) renderSphereLab(lastCtx); });
   }
 
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function tryLoadLunarFromUrl() {
+    let q;
+    try {
+      q = new URLSearchParams(window.location.search);
+    } catch (_) {
+      return false;
+    }
+    if (q.get('source') !== 'starchart') return false;
+
+    const num = (k, def) => {
+      const v = parseFloat(q.get(k));
+      return Number.isFinite(v) ? v : def;
+    };
+    const latSigned = num('lat', 18.3);
+    const lonSigned = num('lon', -64.9);
+    const icSigned = num('ic', 0);
+    const ieSigned = num('ie', 0);
+    const hsMVal = Math.max(0, Math.min(89.9, num('hsM', 30)));
+    const hsOVal = Math.max(0, Math.min(89.9, num('hsO', 30)));
+    const dsVal = Math.max(0, Math.min(179.9, num('ds', 60)));
+    const h1Val = Math.max(0, Math.min(89.9, num('h1', hsMVal)));
+    const h2Val = Math.max(0, Math.min(89.9, num('h2', hsMVal)));
+
+    const latDM = M.degToDM(Math.abs(latSigned), 1);
+    const lonDM = M.degToDM(Math.abs(lonSigned), 1);
+    const hsMDM = M.degToDM(hsMVal, 1);
+    const hsODM = M.degToDM(hsOVal, 1);
+    const dsDM = M.degToDM(dsVal, 1);
+    const h1DM = M.degToDM(h1Val, 1);
+    const h2DM = M.degToDM(h2Val, 1);
+
+    const wH = Math.max(0, Math.min(23, Math.floor(num('wH', 12))));
+    const wM = Math.max(0, Math.min(59, Math.floor(num('wM', 0))));
+    const wS = Math.max(0, Math.min(59.9, num('wS', 0)));
+    const otherBodyId = q.get('other') || 'sun';
+    const altSource = q.get('altSrc') === 'computed' ? 'computed' : 'measured';
+    const heVal = Math.max(0, num('he', 10));
+    const heUnit = q.get('heU') === 'm' ? 'm' : 'ft';
+    const tempC = num('t', 10);
+    const pressureMb = num('p', 1010);
+    const weSec = Math.round(num('weSec', 0));
+    const locLabel = (q.get('loc') || '').trim();
+
+    state.presetId = null;
+    state.date = q.get('date') || state.date;
+    state.watchGmtH = wH;
+    state.watchGmtM = wM;
+    state.watchGmtS = wS;
+    state.otherBodyId = otherBodyId;
+    state.altSource = altSource;
+    state.drLatDeg = latDM.deg;
+    state.drLatMin = latDM.min;
+    state.drLatHemi = latSigned < 0 ? 'S' : 'N';
+    state.drLonDeg = lonDM.deg;
+    state.drLonMin = lonDM.min;
+    state.drLonHemi = lonSigned < 0 ? 'W' : 'E';
+    state.heVal = heVal;
+    state.heUnit = heUnit;
+    state.icSign = icSigned < 0 ? -1 : 1;
+    state.icMin = Math.abs(icSigned);
+    state.instSign = ieSigned < 0 ? -1 : 1;
+    state.instErrMin = Math.abs(ieSigned);
+    state.moonAltLimb = q.get('mLimb') === 'UL' ? 'UL' : 'LL';
+    state.otherAltLimb = q.get('oLimb') === 'UL' ? 'UL' : (q.get('oLimb') === 'center' ? 'center' : 'LL');
+    state.moonDistLimb = q.get('dLimb') === 'far' ? 'far' : 'near';
+    state.hsMoonDeg = hsMDM.deg;
+    state.hsMoonMin = hsMDM.min;
+    state.hsOtherDeg = hsODM.deg;
+    state.hsOtherMin = hsODM.min;
+    state.dsDeg = dsDM.deg;
+    state.dsMin = dsDM.min;
+    state.tempC = tempC;
+    state.pressureMb = pressureMb;
+    state.p3 = {
+      bodyTarget: 'moon',
+      t1H: Math.max(0, Math.min(23, Math.floor(num('t1H', wH)))),
+      t1M: Math.max(0, Math.min(59, Math.floor(num('t1M', wM)))),
+      t1S: Math.max(0, Math.min(59, Math.round(num('t1S', wS)))),
+      tObsH: wH,
+      tObsM: wM,
+      tObsS: Math.round(wS),
+      t2H: Math.max(0, Math.min(23, Math.floor(num('t2H', wH)))),
+      t2M: Math.max(0, Math.min(59, Math.floor(num('t2M', wM)))),
+      t2S: Math.max(0, Math.min(59, Math.round(num('t2S', wS)))),
+      h1D: h1DM.deg,
+      h1M: h1DM.min,
+      h2D: h2DM.deg,
+      h2M: h2DM.min
+    };
+
+    syncInputsFromState();
+    document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+
+    const otherName = otherBodyId === 'sun' ? 'Sun' : otherBodyId.replace(/^star:/, '');
+    const limbStr = state.moonDistLimb === 'far' ? 'Far Limb' : 'Near Limb';
+    const weSign = weSec < 0 ? '−' : '+';
+    const weAbs = Math.abs(weSec);
+    const weStr = `${weSign}${Math.floor(weAbs / 60)}m ${M.pad2(weAbs % 60)}s`;
+    const locTag = locLabel ? ` (${escHtml(locLabel)})` : '';
+    $('story-text').innerHTML =
+      `<strong>Pretend Lunar Sight from Star Chart${locTag}:</strong> Pre-filled with inverted Moon ↔ ${escHtml(otherName)} (${limbStr}) sextant reading `
+      + `<strong>Ds = ${dsDM.deg}° ${dsDM.min.toFixed(1)}′</strong> (HE ${heVal} ${heUnit}, IC ${icSigned < 0 ? '−' : '+'}${Math.abs(icSigned).toFixed(1)}′, Watch Err ${weStr}). `
+      + `Watch Stark’s Tables 1–8 clear the lunar distance and recover your exact GMT &amp; Watch Error!`;
+
+    const ctx = computeCurrentSight();
+    seedManualFromCtx(ctx);
+    autoFrameSphere(ctx);
+    updateAll();
+    return true;
+  }
+
   function init() {
     populateBodySelect();
     allPresets = LunarPresets.getPresets();
     renderPresetButtons();
     bindEvents();
-    loadPreset(allPresets[0], false);
+    if (!tryLoadLunarFromUrl()) {
+      loadPreset(allPresets[0], false);
+    }
     window.addEventListener('resize', () => drawFlowArrows(lastCtx));
   }
 
