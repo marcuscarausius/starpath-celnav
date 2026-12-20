@@ -290,6 +290,18 @@
   gap: 0.55rem;
   flex-wrap: wrap;
 }
+.sc-sextant-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.16rem 0.45rem;
+  background: #f6efe0;
+  border: 1.3px solid #c99d49;
+  border-radius: 6px;
+}
+.sc-sextant-bar .sc-region-btn {
+  font-weight: 700;
+}
 
 .sc-zoom-btns {
   display: inline-flex;
@@ -516,6 +528,16 @@
   --sym-scale: 1;
 }
 .sc-svg.is-dragging { cursor: grabbing; }
+.sc-svg.is-lunar-pick { cursor: crosshair; }
+.sc-svg.is-lunar-pick .nav-star-node:hover .nav-star-lbl,
+.sc-svg.is-lunar-pick .ss-body-node:hover .ss-lbl-txt {
+  fill: #13679a;
+  font-weight: 800;
+}
+.theme-night .sc-svg.is-lunar-pick .nav-star-node:hover .nav-star-lbl,
+.theme-night .sc-svg.is-lunar-pick .ss-body-node:hover .ss-lbl-txt {
+  fill: #68d1ff;
+}
 
 /* SVG Element Styles */
 .plate-outer-frame { fill: var(--plate-bg); stroke: var(--ink-strong); stroke-width: 1.3; }

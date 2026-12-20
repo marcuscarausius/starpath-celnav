@@ -74,6 +74,8 @@
           <button type="button" class="sc-mini-btn" data-step-min="-43200" title="Back 30 days">−1mo</button>
           <button type="button" class="sc-mini-btn" data-step-min="-1440" title="Back 1 day">−1d</button>
           <button type="button" class="sc-mini-btn" data-step-min="-60" title="Back 1 hour">−1h</button>
+          <button type="button" class="sc-mini-btn" data-step-min="-10" title="Back 10 minutes">−10m</button>
+          <button type="button" class="sc-mini-btn" data-step-min="10" title="Forward 10 minutes">+10m</button>
           <button type="button" class="sc-mini-btn" data-step-min="60" title="Forward 1 hour">+1h</button>
           <button type="button" class="sc-mini-btn" data-step-min="1440" title="Forward 1 day">+1d</button>
           <button type="button" class="sc-mini-btn" data-step-min="43200" title="Forward 30 days">+1mo</button>
@@ -163,6 +165,11 @@
     <div class="sc-toolbar no-print" id="desktop-toolbar">
       <div class="sc-toolbar-row" id="desktop-toolbar-row1">
         <div class="sc-zoom-group" id="desktop-zoom-group">
+          <div class="sc-sextant-bar" role="group" aria-label="Pretend Sextant Measurements">
+            <span class="ctrl-title">Pretend Sextant</span>
+            <button type="button" id="btn-center-sun" class="sc-region-btn body-jump" title="Center on Sun, show height above horizon &amp; predicted sextant Hs/Ha, and open in Form 104">☉ Sun Sight</button>
+            <button type="button" id="btn-center-moon" class="sc-region-btn rot-moon" title="Focus Moon &amp; click a 2nd body on the chart to measure Lunar Distance Ds/Da and open in Stark Lunar Lab">☾ Lunar Sight</button>
+          </div>
           <div class="sc-zoom-btns" role="group" aria-label="Chart zoom">
             <button type="button" id="btn-zoom-out" class="sc-tbtn" title="Zoom out (−)">−</button>
             <span id="zoom-readout" class="sc-zoom-val" title="Current zoom magnification">1.0×</span>
@@ -186,8 +193,6 @@
           <button type="button" id="btn-rot-inc" class="sc-tbtn" title="Increase center SHA by 30° (rotates sky leftward)">+30° ▶</button>
         </div>
         <div class="sc-rot-actions">
-          <button type="button" id="btn-center-sun" class="sc-region-btn body-jump" title="Center on Sun, show height above horizon &amp; predicted sextant Hs/Ha, and open in Form 104">☉ Sun Sight</button>
-          <button type="button" id="btn-center-moon" class="sc-region-btn rot-moon" title="Focus Moon &amp; click a 2nd body to measure Lunar Distance Ds/Da and open in Stark Lunar Lab">☾ Lunar Sight</button>
           <button type="button" id="btn-center-zenith" class="sc-region-btn rot-zenith" title="Circularly rotate chart horizontally so your Observer Horizon arch is centered unbroken">⊕ Center Horizon</button>
           <button type="button" id="btn-center-usno" class="sc-region-btn" title="Restore standard USNO 0°–360° layout (Center SHA 180°)">USNO 180°</button>
         </div>

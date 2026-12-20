@@ -116,6 +116,7 @@
   // Pointer tracking for smooth drag pan, circular sky spin & pinch zoom
   const activePointers = new Map();
   let dragMoved = false;
+  let dragCapturedId = null;
   let dragStartScreen = null;
   let dragStartCam = null;
   let dragStartCenterSha = 180;
@@ -1291,6 +1292,7 @@
     $('btn-center-moon').classList.toggle('is-active', isLunar);
     $('btn-mob-sun').classList.toggle('is-sext-active-sun', isSun);
     $('btn-mob-moon').classList.toggle('is-sext-active-lunar', isLunar);
+    $('star-chart-svg').classList.toggle('is-lunar-pick', isLunar);
 
     if (state.sextantMode === 'off' || !snapshot) {
       panel.hidden = true;
@@ -1452,6 +1454,8 @@
     state.sextantMode = 'sun';
     state.lunarTargetId = null;
     state.selectedId = 'sun';
+    state.activeRegion = null;
+    updateRegionHighlight();
     if (needsRecompute) recomputeAndRender();
     else {
       renderSextantOverlay();
@@ -1459,6 +1463,11 @@
       renderSelectionReticle();
       renderSolarSystemCards();
       renderInspector();
+    }
+
+    if (!state.isMobile) {
+      const pEl = $('sextant-panel');
+      if (pEl) pEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     // Center on Sun and frame both the Sun and its horizon footpoint cleanly!
@@ -1503,6 +1512,8 @@
     state.sextantMode = 'lunar-pick';
     state.lunarTargetId = null;
     state.selectedId = 'moon';
+    state.activeRegion = null;
+    updateRegionHighlight();
     if (needsRecompute) recomputeAndRender();
     else {
       renderSextantOverlay();
@@ -1512,12 +1523,17 @@
       renderInspector();
     }
 
+    if (!state.isMobile) {
+      const pEl = $('sextant-panel');
+      if (pEl) pEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
     // Center on Moon at a wide-enough zoom so nearby stars/Sun/planets are easy to tap
     const targetZoom = Math.max(1.0, Math.min(state.cam.zoom, 1.55));
     animateRotateTo(snapshot.moon.sha, targetZoom, snapshot.moon.dec * 0.45, 340);
   }
 
-  function selectLunarCompanion(bodyId) {
+  function selectLunarCompanion(bodyId, scrollToChart = false) {
     if (!bodyId || bodyId === 'moon') return;
     state.sextantMode = 'lunar-ready';
     state.lunarTargetId = bodyId;
@@ -1529,6 +1545,10 @@
     renderSolarSystemCards();
     renderInspector();
     highlightSelectedTableRow();
+    if (scrollToChart && !state.isMobile) {
+      const pEl = $('sextant-panel');
+      if (pEl) pEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   }
 
   function renderSelectionReticle() {
@@ -1659,7 +1679,7 @@
     // When in Moon Lunar Distance mode, clicking/tapping any 2nd body measures Moon <-> body!
     if (state.sextantMode === 'lunar-pick' || state.sextantMode === 'lunar-ready') {
       if (id && id !== 'moon') {
-        selectLunarCompanion(id);
+        selectLunarCompanion(id, shouldPanZoom);
         return;
       }
       if (id === 'moon' && state.sextantMode === 'lunar-ready') {
@@ -2033,8 +2053,6 @@
     const items = Data.REGION_PRESETS.map((r) =>
       `<button type="button" class="sc-region-btn${state.activeRegion === r.id ? ' active' : ''}" data-region="${r.id}">${escHtml(r.label)}</button>`
     );
-    items.push('<button type="button" class="sc-region-btn body-jump" data-jump="sun" title="Pan and zoom to Sun">☉ Sun</button>');
-    items.push('<button type="button" class="sc-region-btn body-jump" data-jump="moon" title="Pan and zoom to Moon">☾ Moon</button>');
     wrap.innerHTML = items.join('');
 
     wrap.querySelectorAll('[data-region]').forEach((btn) => {
@@ -2055,9 +2073,6 @@
           }
         }
       });
-    });
-    wrap.querySelectorAll('[data-jump]').forEach((btn) => {
-      btn.addEventListener('click', () => selectBody(btn.dataset.jump, true));
     });
   }
 
@@ -2119,22 +2134,27 @@
       animateCameraTo(xToSha(w.x), yToDec(w.y), targetZoom, 260);
     });
 
-    // Unified Pointer Events for click-drag pan + two-finger pinch-zoom
+    // Unified Pointer Events for click-drag pan + two-finger pinch-zoom.
+    // Note: Defer setPointerCapture until actual drag (>5 SVG units) or 2-finger pinch
+    // so normal mouse clicks on star/Sun/Moon/planet nodes fire their click handlers reliably!
     svg.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       if (animRafId) { cancelAnimationFrame(animRafId); animRafId = null; }
-      svg.setPointerCapture(e.pointerId);
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (activePointers.size === 1) {
         dragMoved = false;
+        dragCapturedId = null;
         dragStartScreen = clientToSvg(e.clientX, e.clientY);
         dragStartCam = { ...state.cam };
         dragStartCenterSha = state.centerSha;
-        svg.classList.add('is-dragging');
       } else if (activePointers.size === 2) {
         dragMoved = true;
         hideTooltip();
+        try {
+          svg.setPointerCapture(e.pointerId);
+          dragCapturedId = e.pointerId;
+        } catch (_) {}
         const [p1, p2] = Array.from(activePointers.values());
         pinchStartDist = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
         pinchStartZoom = state.cam.zoom;
@@ -2162,9 +2182,14 @@
       if (activePointers.size === 1 && dragStartScreen && dragStartCam) {
         const dxSvg = curSvg.x - dragStartScreen.x;
         const dySvg = curSvg.y - dragStartScreen.y;
-        if (Math.hypot(dxSvg, dySvg) > 4) {
+        if (!dragMoved && Math.hypot(dxSvg, dySvg) > 5) {
           dragMoved = true;
           hideTooltip();
+          svg.classList.add('is-dragging');
+          try {
+            svg.setPointerCapture(e.pointerId);
+            dragCapturedId = e.pointerId;
+          } catch (_) {}
         }
         if (dragMoved) {
           const rawCx = dragStartCam.cx - dxSvg / dragStartCam.zoom;
@@ -2215,7 +2240,12 @@
     });
 
     const endPointer = (e) => {
+      if (!activePointers.has(e.pointerId)) return;
       activePointers.delete(e.pointerId);
+      if (dragCapturedId === e.pointerId) {
+        try { svg.releasePointerCapture(e.pointerId); } catch (_) {}
+        dragCapturedId = null;
+      }
       if (activePointers.size === 0) {
         svg.classList.remove('is-dragging');
         dragStartScreen = null;
@@ -2230,8 +2260,8 @@
         dragStartCenterSha = state.centerSha;
       }
     };
-    svg.addEventListener('pointerup', endPointer);
-    svg.addEventListener('pointercancel', endPointer);
+    window.addEventListener('pointerup', endPointer);
+    window.addEventListener('pointercancel', endPointer);
   }
 
   // ── System Theme (Auto prefers-color-scheme | USNO Paper | Night Sky) ──────
@@ -2647,6 +2677,9 @@
 
     // Pretend Sextant Panel & Settings Controls
     $('btn-sext-close').addEventListener('click', closeSextantMode);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.sextantMode !== 'off') closeSextantMode();
+    });
     $('btn-sext-settings').addEventListener('click', () => {
       state.sextantSettingsOpen = !state.sextantSettingsOpen;
       renderSextantPanel();
